@@ -15,7 +15,12 @@ const contextFor = (request: Request): Context => {
     onEnqueue: () => () => {},
     onDequeue: () => () => {},
   };
-  return { request, identity: { user: 'test-user', email: 'user@example.com' }, logger: { info: queue, warn: queue, error: queue } };
+  return {
+    request,
+    identity: { user: 'test-user', email: 'user@example.com' },
+    senderApp: undefined,
+    logger: { info: queue, warn: queue, error: queue },
+  };
 };
 
 test('an MCP client connects, while every request goes to another instance', async () => {

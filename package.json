@@ -1,6 +1,6 @@
 {
   "name": "@gunesis-game/agent-nav-mcp",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Agent Navigation MCP",
   "repository": {
     "type": "git",
@@ -17,7 +17,7 @@
   "packageManager": "pnpm@12.27.0",
   "cfInfra": {
     "pathUrl": "https://app.invalid/",
-    "contract": "0.7.2"
+    "contract": "0.9.1"
   },
   "publishConfig": {
     "access": "public"

@@ -10,4 +10,4 @@ blockExoticSubdeps: true
 strictDepBuilds: true
 allowBuilds: {}
 configDependencies:
-  '@gunesis-game/pnpm-plugin-cf-infra': 0.7.2
+  '@gunesis-game/pnpm-plugin-cf-infra': 0.9.1

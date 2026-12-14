@@ -1,19 +1,18 @@
 {
   "files": {
-    "bootstrap.ts": "626e9b56ba0f3df1e9203f2fc87070c4143bcc44b1c74d1e42dedce8acffa99b",
-    "context.ts": "9b085b776b6b0a7c168ff5a0434f76211bd933f568003fafb615e436a911a023",
+    "bootstrap.ts": "ba6102ef5fd0c9596c3f91670e66310d656292092505e2ce71eed7a7b36d123c",
+    "context.ts": "4c8aeedfd945d7a23a6fb1a9aa1acd693ebba1115cdae928e4727017801d7bdf",
     "error-log-queue.ts": "0026670e0c5e12c6d1a2a57de2d2383726603c879d09ef9b9305feee3a94c85c",
-    "folder.ts": "3a2423414bddeda4060b84dddfe0ef1f59e7a19326b11c70ec27a613364e4b1e",
-    "hydration.ts": "ced65ac8deed7e2dc4484903b29d19251d4adfdc94850ca73965bf703b04c534",
-    "identity.ts": "4f3413d0818f67e323746334bad6971e108a0e26909faa823a0d831e9a528426",
+    "folder.ts": "2df87015f4785814bf0bd507df87f01d95f983b9a3950f9ddb34f062cc2290ae",
+    "group-channel.ts": "e95f9ca834aec351f87e5accb8a02909d6404bc8cb31f5abb33b0205bbe00877",
+    "hub-channel.ts": "017be119b42f06dbd2def7303b4134a64b2d4394864a657beb2e4b316e075351",
+    "identity.ts": "47febbb5b0fe58006efd062aef7915270a5f40859bdb34bf6522a4bb6f2b6862",
     "info-log-queue.ts": "b11e9c3c8db4aacbbf624c43ff01739518c6fa658fab91ebaeee67ed0a81dd6c",
     "log-message-queue.ts": "4aee915b57fa2a3f0556a59f79342c1860f2711ff9ec3af89d069d2779fc6291",
     "logger.ts": "fbed2062aa9c9a10c3b567dff0d47aaffdca25464957b3339f09e7b52bcd14bb",
     "mount.ts": "a695a9829cf596d9d6d3807596e2458168930c74ce5a427e935cc2c02af0ce76",
-    "state-description.ts": "78945213b11ce392a927b3d5141c3c8306f386bae8b7cfaa0fa8fdfdeed7b3df",
-    "state-field.ts": "154e91c0f4f3a68b72fd71a0b452266ac6bf115c8cfd4dc98a0bf35cab23a747",
-    "state-store.ts": "61226ffa37a26e62b71bf8249fa0bb317a36e784e73c62780b2560ddd260e9b8",
-    "stateful.ts": "88d0fedc57dbdd0d9fba8de8049d061c7b435a3677cc9d9ec7c464bb9c275009",
+    "state-consumer.ts": "4008ff99263b8ee2781d10002c2b8c8a11b61b378243536357a3e2f899da84a3",
+    "state-producer.ts": "3c55cfc4280ee6d497ca83c74cc98b6f4bd0b76d6c7fc312e5815a8b4b7718f2",
     "warn-log-queue.ts": "cd59a8c2398035560410803158b870b82f0a3c210b1b617fe679f5e19d5c0689"
   },
   "settings": [
