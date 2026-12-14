@@ -1,6 +1,7 @@
+import { Refusal } from './refusal.ts';
 import type { TreeNode } from './tree-node.ts';
 
-/** A hierarchy of nodes with one root, where every other node has exactly one parent. Refuses anything else. */
+/** A hierarchy of nodes with one root, where every other node has exactly one parent, or no nodes yet. Refuses anything else. */
 export class Tree {
   readonly #nodes: ReadonlyMap<string, TreeNode>;
 
@@ -8,28 +9,49 @@ export class Tree {
     this.#nodes = new Map(nodes.map((node) => [node.node.id, node]));
     if (this.#nodes.size !== nodes.length) throw new Error('Two nodes have the same id');
     // With one parent each, the only nodes that the root does not lead to are those in a circle.
-    if (this.#count(this.#findRoot()) !== nodes.length) throw new Error('Nodes lead to each other in a circle');
+    if (nodes.length > 0 && this.#below(this.#findRoot()).length !== nodes.length) throw new Error('Nodes lead to each other in a circle');
   }
 
   get nodes(): TreeNode[] {
     return [...this.#nodes.values()];
   }
 
-  find(id: string): TreeNode | undefined {
-    return this.#nodes.get(id);
+  get(id: string): TreeNode {
+    const node = this.#nodes.get(id);
+    if (node === undefined) throw new Refusal(`There is no node with the id ${id}. Call index for the ids that exist.`);
+    return node;
   }
 
-  children(parent: TreeNode): TreeNode[] {
-    return parent.node['leads-to'].map((id) => {
-      const child = this.#nodes.get(id);
-      if (child === undefined) throw new Error(`Node ${parent.node.id} leads to ${id}, which does not exist`);
-      return child;
-    });
+  /** Returns a tree with one more leaf, after the other children of its parent. Only the first node has no parent. */
+  extend(leaf: TreeNode, parentId: string | undefined): Tree {
+    if (parentId === undefined) {
+      if (this.#nodes.size > 0) throw new Refusal('The tree has a root already, so a new node needs a parent. Call index for the ids that exist.');
+      return new Tree([leaf]);
+    }
+    const parent = this.get(parentId);
+    const extended = this.#leadingTo(parent, [...parent.node['leads-to'], leaf.node.id]);
+    return new Tree([...this.nodes.map((node) => node === parent ? extended : node), leaf]);
+  }
+
+  /** Returns a tree where a node, with everything below it, comes after the other children of another parent. */
+  move(id: string, parentId: string): Tree {
+    const moved = this.get(id);
+    const parent = this.get(parentId);
+    if (moved === this.#findRoot()) throw new Refusal('This is the root, which has no parent.');
+    if (this.#below(moved).includes(parent)) throw new Refusal('A node cannot move to itself or to a node below it.');
+    return new Tree(this.nodes.map((node) => {
+      const others = node.node['leads-to'].filter((child) => child !== id);
+      return this.#leadingTo(node, node === parent ? [...others, id] : others);
+    }));
+  }
+
+  #leadingTo(node: TreeNode, children: readonly string[]): TreeNode {
+    return { ...node, node: { ...node.node, 'leads-to': children } };
   }
 
   #findRoot(): TreeNode {
     const children = new Set<TreeNode>();
-    for (const child of this.nodes.flatMap((node) => this.children(node))) {
+    for (const child of this.nodes.flatMap((node) => this.#children(node))) {
       if (children.has(child)) throw new Error(`More than one node leads to ${child.node.id}`);
       children.add(child);
     }
@@ -38,7 +60,16 @@ export class Tree {
     return root;
   }
 
-  #count(node: TreeNode): number {
-    return this.children(node).reduce((count, child) => count + this.#count(child), 1);
+  /** The node itself too. */
+  #below(node: TreeNode): TreeNode[] {
+    return [node, ...this.#children(node).flatMap((child) => this.#below(child))];
+  }
+
+  #children(parent: TreeNode): TreeNode[] {
+    return parent.node['leads-to'].map((id) => {
+      const child = this.#nodes.get(id);
+      if (child === undefined) throw new Error(`Node ${parent.node.id} leads to ${id}, which does not exist`);
+      return child;
+    });
   }
 }

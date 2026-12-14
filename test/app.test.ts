@@ -1,13 +1,19 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, test } from 'node:test';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import type { Context } from '../config/context.ts';
 import type { LogMessageQueue } from '../config/log-message-queue.ts';
 import manifest from '../package.json' with { type: 'json' };
 import { App } from '../src/app.ts';
 import type { Incoming } from '../src/incoming.ts';
+import type { TreeFolder } from '../src/tree-folder.ts';
 
 const url = new URL('http://agent-nav-mcp.localhost/');
+const folder: TreeFolder = { path: await mkdtemp(join(tmpdir(), 'tree-')) };
+after(() => rm(folder.path, { recursive: true }));
 
 /** Gives a new instance one request, or a message if there is a state. */
 const answer = (request: Request, state?: string | Uint8Array): Promise<Response> => {
@@ -24,7 +30,7 @@ const answer = (request: Request, state?: string | Uint8Array): Promise<Response
     logger: { info: queue, warn: queue, error: queue },
   };
   const incoming: Incoming = { consume: async (given) => given === context ? state : assert.fail('not the context of the root') };
-  return new App(incoming).handle(context);
+  return new App(incoming, folder).handle(context);
 };
 
 const send = (state: string | Uint8Array): Promise<Response> => answer(new Request(url, { method: 'POST' }), state);
@@ -72,10 +78,15 @@ for (const [way, fetch] of [['over HTTP', overHttp], ['over the channel', overCh
         assert.equal(server?.version, manifest.version);
         assert.equal(client.getNegotiatedProtocolVersion() === '2026-07-28', mode !== 'legacy');
         const { tools } = await client.listTools();
-        assert.deepEqual(tools.map((tool) => tool.name), ['index', 'navigate']);
-        const index = await client.callTool({ name: 'index' });
-        const id = /^id: (.+)$/m.exec(index.content[0]?.type === 'text' ? index.content[0].text : '')?.[1];
-        assert.notEqual((await client.callTool({ name: 'navigate', arguments: { id } })).isError, true);
+        assert.deepEqual(tools.map((tool) => tool.name), ['index', 'navigate', 'extend', 'write', 'move']);
+        const call = async (name: string, args = {}): Promise<string> => {
+          const { content: [first], isError } = await client.callTool({ name, arguments: args });
+          assert.notEqual(isError, true);
+          return first?.type === 'text' ? first.text : assert.fail('no text');
+        };
+        const parent = /^id: (.+)$/m.exec(await call('index'))?.[1];
+        const { node } = JSON.parse(await call('extend', { parent, prose: 'a subject', markdown: '# één\n' }));
+        assert.equal(JSON.parse(await call('navigate', { id: node.id })).markdown, '# één\n');
       } finally {
         await client.close();
       }

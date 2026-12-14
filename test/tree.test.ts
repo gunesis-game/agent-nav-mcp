@@ -1,21 +1,54 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { Refusal } from '../src/refusal.ts';
 import type { TreeNode } from '../src/tree-node.ts';
 import { Tree } from '../src/tree.ts';
 
-const node = (id: string, ...leadsTo: string[]): TreeNode => ({ prose: `about ${id}`, node: { id, 'leads-to': leadsTo } });
+const node = (id: string, ...leadsTo: string[]): TreeNode => ({ prose: `about ${id}`, node: { id, filepath: `${id}.md`, 'leads-to': leadsTo } });
 
-test('keeps the nodes in the given order, and the children of a node in their own order', () => {
+test('keeps the nodes in the given order, and finds them by id', () => {
   const tree = new Tree([node('b'), node('a', 'c', 'b'), node('c')]);
 
   assert.deepEqual(tree.nodes.map((each) => each.node.id), ['b', 'a', 'c']);
-  assert.deepEqual(tree.children(node('a', 'c', 'b')).map((child) => child.node.id), ['c', 'b']);
-  assert.equal(tree.find('b')?.prose, 'about b');
-  assert.equal(tree.find('d'), undefined);
+  assert.equal(tree.get('b').prose, 'about b');
+  assert.throws(() => tree.get('d'), Refusal);
 });
 
+test('extends from nothing, always with a leaf after the other children of its parent', () => {
+  const root = new Tree([]).extend(node('a'), undefined);
+  const tree = root.extend(node('b'), 'a').extend(node('c'), 'a').extend(node('d'), 'b');
+
+  assert.deepEqual(tree.nodes, [node('a', 'b', 'c'), node('b', 'd'), node('c'), node('d')]);
+  assert.deepEqual(root.nodes, [node('a')]);
+});
+
+test('refuses a second root, and a parent that does not exist', () => {
+  assert.throws(() => new Tree([node('a')]).extend(node('b'), undefined), Refusal);
+  assert.throws(() => new Tree([node('a')]).extend(node('b'), 'c'), Refusal);
+  assert.throws(() => new Tree([]).extend(node('b'), 'c'), Refusal);
+});
+
+test('moves a node with everything below it, after the other children of its new parent', () => {
+  const tree = new Tree([node('a', 'b', 'c'), node('b', 'd'), node('c', 'e'), node('d'), node('e')]);
+
+  assert.deepEqual(tree.move('b', 'c').nodes, [node('a', 'c'), node('b', 'd'), node('c', 'e', 'b'), node('d'), node('e')]);
+  assert.deepEqual(tree.move('d', 'a').nodes, [node('a', 'b', 'c', 'd'), node('b'), node('c', 'e'), node('d'), node('e')]);
+  assert.deepEqual(tree.move('c', 'a').nodes, tree.nodes);
+});
+
+for (const [what, id, parent] of [
+  ['the root', 'a', 'b'],
+  ['a node to itself', 'b', 'b'],
+  ['a node to one far below it', 'b', 'd'],
+  ['a node that does not exist', 'x', 'a'],
+  ['a node to one that does not exist', 'b', 'x'],
+] as const) {
+  test(`refuses to move ${what}`, () => {
+    assert.throws(() => new Tree([node('a', 'b'), node('b', 'c'), node('c', 'd'), node('d')]).move(id, parent), Refusal);
+  });
+}
+
 for (const [what, nodes, message] of [
-  ['no nodes', [], /exactly one node/],
   ['two roots', [node('a'), node('b')], /exactly one node/],
   ['two nodes with the same id', [node('a'), node('a')], /same id/],
   ['a child that does not exist', [node('a', 'b')], /does not exist/],
