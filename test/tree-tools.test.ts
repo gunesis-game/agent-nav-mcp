@@ -37,8 +37,8 @@ const start = async (t: TestContext) => {
     }));
     try {
       const { content, isError } = await client.callTool({ name, arguments: args });
-      const [text = assert.fail('no text'), leadsTo] = content.map((each) => each.type === 'text' ? each.text : assert.fail('not text'));
-      return { text, leadsTo, isError: isError === true };
+      const [text = assert.fail('no text'), around] = content.map((each) => each.type === 'text' ? each.text : assert.fail('not text'));
+      return { text, around, isError: isError === true };
     } finally {
       await client.close();
     }
@@ -91,18 +91,20 @@ test('index shows 50 nodes when there is no size', async (t) => {
   assert.match(text, /^\[.+\] everything \(not shown below this: 2\)$/m);
 });
 
-test('navigate gives the document, and apart from it the nodes that it leads to, also after a restart', async (t) => {
+test('navigate gives the document, and apart from it its parent and the nodes that it leads to, also after a restart', async (t) => {
   const { call, extend, restart } = await start(t);
   const root = await extend('everything');
   const [animals, plants] = [await extend('what moves', root), await extend('what grows', root)];
+  const cat = await extend('what purrs', animals);
   restart();
 
   assert.deepEqual(await call('navigate', { id: root }), {
     text: '# everything\n',
-    leadsTo: `Leads to:\n[${animals}] what moves\n[${plants}] what grows`,
+    around: `Leads to:\n[${animals}] what moves\n[${plants}] what grows`,
     isError: false,
   });
-  assert.deepEqual(await call('navigate', { id: plants }), { text: '# what grows\n', leadsTo: undefined, isError: false });
+  assert.equal((await call('navigate', { id: animals })).around, `Parent: [${root}]\nLeads to:\n[${cat}] what purrs`);
+  assert.deepEqual(await call('navigate', { id: plants }), { text: '# what grows\n', around: `Parent: [${root}]`, isError: false });
 });
 
 test('a node from before the short ids still works', async (t) => {
@@ -199,7 +201,7 @@ test('delete removes a leaf with its document, up to the last node, and refuses 
   const animals = await extend('what moves', root);
 
   assert.deepEqual(await call('delete', { id: root }), {
-    text: 'There are nodes below this one. Move or delete them first.', leadsTo: undefined, isError: true,
+    text: 'There are nodes below this one. Move or delete them first.', around: undefined, isError: true,
   });
   assert.equal((await call('delete', { id: animals })).text, 'Done.');
   assert.equal((await call('index')).text, `[${root}] everything`);
@@ -230,8 +232,8 @@ test('keeps every node that is added at the same time, and leaves no unfinished 
 
   const added = await Promise.all(Array.from({ length: 20 }, (_, index) => extend(`subject ${index}`, root)));
 
-  const { leadsTo } = await call('navigate', { id: root });
-  assert.deepEqual(leadsTo?.match(/(?<=^\[)\w+/gm)?.toSorted(), added.toSorted());
+  const { around } = await call('navigate', { id: root });
+  assert.deepEqual(around?.match(/(?<=^\[)\w+/gm)?.toSorted(), added.toSorted());
   assert.deepEqual((await readdir(path)).toSorted(), ['tree.json', `${root}.md`, ...added.map((id) => `${id}.md`)].toSorted());
 });
 
@@ -278,7 +280,7 @@ test('never replaces a tree that it cannot read, and logs why without telling th
   await writeFile(join(path, 'tree.json'), '[{');
 
   for (const [name, args] of [['index', {}], ['extend', { prose: 'a', markdown: 'a' }]] as const) {
-    assert.deepEqual(await call(name, args), { text: 'This failed. The log of the app says why.', leadsTo: undefined, isError: true });
+    assert.deepEqual(await call(name, args), { text: 'This failed. The log of the app says why.', around: undefined, isError: true });
   }
   assert.deepEqual(await readdir(path), ['tree.json']);
   assert.equal(errors.length, 2);

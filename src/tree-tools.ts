@@ -67,9 +67,9 @@ export class TreeTools {
     }, ({ id, size = defaultSize }) => this.#answer(logger, () => this.#index(id, size)));
     server.registerTool('navigate', {
       title: 'Navigate',
-      description: 'Returns the markdown document of a node, and after it the prose and the id of each node that it leads '
-        + 'to. Start with an id from index. Judge by the markdown whether you have what you need to respond to the '
-        + 'prompt. If not, call this again with the id of a node that it leads to.',
+      description: 'Returns the markdown document of a node, and after it the id of its parent, and the prose and the id of '
+        + 'each node that it leads to. Start with an id from index. Judge by the markdown whether you have what you '
+        + 'need to respond to the prompt. If not, call this again with the id of a node that it leads to.',
       inputSchema: fromJsonSchema<{ id: string }>({
         type: 'object',
         properties: { id },
@@ -165,10 +165,17 @@ export class TreeTools {
     return [own, ...children.map((child) => this.#outline(child).replace(/^(?=.)/gm, '  '))].join('\n');
   }
 
-  /** Keeps the document apart from what comes after it, so that an AI sees exactly which text it can edit. */
+  /**
+   * Keeps the document apart from what comes after it, so that an AI sees exactly which text it can edit. The parent has
+   * only its id, because an AI that came from index has read its prose already.
+   */
   async #navigate(id: string): Promise<string[]> {
-    const { markdown, children } = await this.#store.load(id);
-    return children.length === 0 ? [markdown] : [markdown, ['Leads to:', ...children.map((child) => this.#line(child))].join('\n')];
+    const { markdown, parent, children } = await this.#store.load(id);
+    const around = [
+      ...(parent === undefined ? [] : [`Parent: [${parent.node.id}]`]),
+      ...(children.length === 0 ? [] : ['Leads to:', ...children.map((child) => this.#line(child))]),
+    ];
+    return around.length === 0 ? [markdown] : [markdown, around.join('\n')];
   }
 
   #line({ prose, node }: TreeNode): string {

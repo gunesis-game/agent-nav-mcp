@@ -23,6 +23,12 @@ export class Tree {
     return node;
   }
 
+  /** Returns nothing for the root. */
+  parentOf(id: string): TreeNode | undefined {
+    const child = this.get(id);
+    return this.nodes.find((node) => this.#children(node).includes(child));
+  }
+
   childrenOf(id: string): TreeNode[] {
     return this.#children(this.get(id));
   }

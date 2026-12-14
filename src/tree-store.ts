@@ -31,11 +31,11 @@ export class TreeStore {
     });
   }
 
-  /** Returns the document of a node, and the nodes that it leads to. */
+  /** Returns the document of a node, its parent, and the nodes that it leads to. */
   load(id: string): Promise<TreeDocument> {
     return this.#inTurn(async () => {
       const tree = await this.#readTree();
-      return { markdown: await this.#readDocument(tree.get(id)), children: tree.childrenOf(id) };
+      return { markdown: await this.#readDocument(tree.get(id)), parent: tree.parentOf(id), children: tree.childrenOf(id) };
     });
   }
 

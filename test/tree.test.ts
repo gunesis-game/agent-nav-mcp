@@ -14,6 +14,14 @@ test('keeps the nodes in the given order, and finds them by id', () => {
   assert.throws(() => tree.get('d'), Refusal);
 });
 
+test('finds the parent of every node but the root', () => {
+  const tree = new Tree([node('a', 'b'), node('b', 'c'), node('c')]);
+
+  assert.equal(tree.parentOf('c'), tree.get('b'));
+  assert.equal(tree.parentOf('a'), undefined);
+  assert.throws(() => tree.parentOf('x'), Refusal);
+});
+
 test('views the nodes nearest to a node level by level, and counts what is hidden below each', () => {
   const tree = new Tree([node('a', 'b', 'c'), node('b', 'd', 'e'), node('c', 'f'), node('d'), node('e'), node('f', 'g'), node('g')]);
   const view = (id: string, hidden: number, ...children: object[]) => ({ node: tree.get(id), children, hidden });
