@@ -78,15 +78,15 @@ for (const [way, fetch] of [['over HTTP', overHttp], ['over the channel', overCh
         assert.equal(server?.version, manifest.version);
         assert.equal(client.getNegotiatedProtocolVersion() === '2026-07-28', mode !== 'legacy');
         const { tools } = await client.listTools();
-        assert.deepEqual(tools.map((tool) => tool.name), ['index', 'navigate', 'extend', 'write', 'move']);
+        assert.deepEqual(tools.map((tool) => tool.name), ['index', 'navigate', 'extend', 'edit', 'write', 'move', 'delete']);
         const call = async (name: string, args = {}): Promise<string> => {
           const { content: [first], isError } = await client.callTool({ name, arguments: args });
           assert.notEqual(isError, true);
           return first?.type === 'text' ? first.text : assert.fail('no text');
         };
-        const parent = /^id: (.+)$/m.exec(await call('index'))?.[1];
-        const { node } = JSON.parse(await call('extend', { parent, prose: 'a subject', markdown: '# één\n' }));
-        assert.equal(JSON.parse(await call('navigate', { id: node.id })).markdown, '# één\n');
+        const parent = /^\[(.+?)\]/.exec(await call('index'))?.[1];
+        const id = await call('extend', { parent, prose: 'a subject', markdown: '# één\n' });
+        assert.equal(await call('navigate', { id }), '# één\n');
       } finally {
         await client.close();
       }

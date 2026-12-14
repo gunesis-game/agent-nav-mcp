@@ -8,6 +8,4 @@ export interface TreeNode {
     /** The ids of its children. A leaf has none. */
     readonly 'leads-to': readonly string[];
   };
-  /** What is in its document. Only there once it is loaded, and never in the stored tree. */
-  readonly markdown?: string;
 }

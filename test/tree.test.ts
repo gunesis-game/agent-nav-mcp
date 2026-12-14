@@ -47,6 +47,22 @@ test('moves a node with everything below it, after the other children of its new
   assert.deepEqual(tree.move('c', 'a').nodes, tree.nodes);
 });
 
+test('describes one node with other prose', () => {
+  const tree = new Tree([node('a', 'b'), node('b')]).describe('b', 'new');
+
+  assert.deepEqual(tree.nodes, [node('a', 'b'), { ...node('b'), prose: 'new' }]);
+  assert.throws(() => tree.describe('x', 'new'), Refusal);
+});
+
+test('deletes a leaf, up to the last node, but no node that leads to others', () => {
+  const tree = new Tree([node('a', 'b', 'c'), node('b'), node('c')]);
+
+  assert.deepEqual(tree.delete('b').nodes, [node('a', 'c'), node('c')]);
+  assert.deepEqual(new Tree([node('a')]).delete('a').nodes, []);
+  assert.throws(() => tree.delete('a'), Refusal);
+  assert.throws(() => tree.delete('x'), Refusal);
+});
+
 for (const [what, id, parent] of [
   ['the root', 'a', 'b'],
   ['a node to itself', 'b', 'b'],

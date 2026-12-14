@@ -1,6 +1,8 @@
-import { randomUUID } from 'node:crypto';
+import { randomInt } from 'node:crypto';
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { Refusal } from './refusal.ts';
+import type { TreeDocument } from './tree-document.ts';
 import type { TreeFolder } from './tree-folder.ts';
 import type { TreeNode } from './tree-node.ts';
 import type { TreeView } from './tree-view.ts';
@@ -26,43 +28,78 @@ export class TreeStore {
     });
   }
 
-  /** Returns a node with the markdown of its document. */
-  load(id: string): Promise<TreeNode> {
+  /** Returns the document of a node, and the nodes that it leads to. */
+  load(id: string): Promise<TreeDocument> {
     return this.#inTurn(async () => {
-      const node = (await this.#readTree()).get(id);
-      return { ...node, markdown: await readFile(this.#path(node.node.filepath), 'utf8') };
+      const tree = await this.#readTree();
+      return { markdown: await this.#readDocument(tree.get(id)), children: tree.childrenOf(id) };
     });
   }
 
-  /** Adds a leaf with its document, and returns it. Only the first node has no parent. */
-  extend(parentId: string | undefined, prose: string, markdown: string): Promise<TreeNode> {
+  /** Adds a leaf with its document, and returns its id. Only the first node has no parent. */
+  extend(parentId: string | undefined, prose: string, markdown: string): Promise<string> {
     return this.#inTurn(async () => {
-      const id = randomUUID();
+      const before = await this.#readTree();
+      const id = this.#createId(before);
       const leaf: TreeNode = { prose, node: { id, filepath: `${id}.md`, 'leads-to': [] } };
-      const tree = (await this.#readTree()).extend(leaf, parentId);
+      const tree = before.extend(leaf, parentId);
       // The document comes first: after a sudden stop, there may be one without a node, but no node without one.
       await this.#write(leaf.node.filepath, markdown);
       await this.#writeTree(tree);
-      return leaf;
+      return id;
     });
   }
 
-  /** Replaces the document of a node, and returns the node. */
-  write(id: string, markdown: string): Promise<TreeNode> {
+  /** Replaces the prose of a node, its document, or both. */
+  write(id: string, prose: string | undefined, markdown: string | undefined): Promise<void> {
+    return this.#inTurn(async () => {
+      const tree = await this.#readTree();
+      const { filepath } = tree.get(id).node;
+      if (markdown !== undefined) await this.#write(filepath, markdown);
+      if (prose !== undefined) await this.#writeTree(tree.describe(id, prose));
+    });
+  }
+
+  /** Replaces one piece of text in the document of a node. Refuses if it is not clear which piece. */
+  edit(id: string, old: string, replacement: string): Promise<void> {
     return this.#inTurn(async () => {
       const node = (await this.#readTree()).get(id);
-      await this.#write(node.node.filepath, markdown);
-      return node;
+      const markdown = await this.#readDocument(node);
+      const start = markdown.indexOf(old);
+      if (start === -1) throw new Refusal('The old text is not in the document. Call navigate for what is in it.');
+      if (start !== markdown.lastIndexOf(old)) throw new Refusal('The old text is in the document more than once. Include more of the text around it.');
+      const edited = markdown.slice(0, start) + replacement + markdown.slice(start + old.length);
+      if (edited.trim() === '') throw new Refusal('This would leave the document empty.');
+      await this.#write(node.node.filepath, edited);
     });
   }
 
-  /** Gives a node, with everything below it, another parent, and returns that parent. */
-  move(id: string, parentId: string): Promise<TreeNode> {
+  /** Gives a node, with everything below it, another parent. */
+  move(id: string, parentId: string): Promise<void> {
+    return this.#inTurn(async () => this.#writeTree((await this.#readTree()).move(id, parentId)));
+  }
+
+  /** Deletes a leaf with its document. */
+  delete(id: string): Promise<void> {
     return this.#inTurn(async () => {
-      const tree = (await this.#readTree()).move(id, parentId);
-      await this.#writeTree(tree);
-      return tree.get(parentId);
+      const tree = await this.#readTree();
+      const { filepath } = tree.get(id).node;
+      // The document goes last, for the same reason that it comes first in extend.
+      await this.#writeTree(tree.delete(id));
+      await rm(this.#path(filepath), { force: true });
     });
+  }
+
+  /** Short, because an AI reads and repeats ids all the time. With the "n", no file gets a name that Windows reserves, like com1. */
+  #createId(tree: Tree): string {
+    const taken = new Set(tree.nodes.map((node) => node.node.id));
+    let id: string;
+    do id = `n${randomInt(36 ** 4).toString(36).padStart(4, '0')}`; while (taken.has(id));
+    return id;
+  }
+
+  #readDocument(node: TreeNode): Promise<string> {
+    return readFile(this.#path(node.node.filepath), 'utf8');
   }
 
   async #readTree(): Promise<Tree> {

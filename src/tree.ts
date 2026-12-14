@@ -23,6 +23,10 @@ export class Tree {
     return node;
   }
 
+  childrenOf(id: string): TreeNode[] {
+    return this.#children(this.get(id));
+  }
+
   /** Returns the nodes nearest to a node, or to the root without an id: level by level, up to a size that counts the node itself. */
   view(id: string | undefined, size: number): TreeView {
     const start = id === undefined ? this.#findRoot() : this.get(id);
@@ -57,6 +61,20 @@ export class Tree {
       const others = node.node['leads-to'].filter((child) => child !== id);
       return this.#leadingTo(node, node === parent ? [...others, id] : others);
     }));
+  }
+
+  /** Returns a tree where a node has other prose. */
+  describe(id: string, prose: string): Tree {
+    const described = this.get(id);
+    return new Tree(this.nodes.map((node) => node === described ? { ...node, prose } : node));
+  }
+
+  /** Returns a tree without a leaf. Without its last node, the tree is empty. */
+  delete(id: string): Tree {
+    const deleted = this.get(id);
+    if (deleted.node['leads-to'].length > 0) throw new Refusal('There are nodes below this one. Move or delete them first.');
+    return new Tree(this.nodes.filter((node) => node !== deleted)
+      .map((node) => this.#leadingTo(node, node.node['leads-to'].filter((child) => child !== id))));
   }
 
   #viewOf(node: TreeNode, shown: ReadonlySet<TreeNode>): TreeView {
