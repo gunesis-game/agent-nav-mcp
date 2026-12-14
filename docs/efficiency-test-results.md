@@ -135,3 +135,28 @@ ChatGPT does not expose API usage counters or isolated fresh subagents in this s
 ### Cycle 5 notes
 
 All seven tools and both index parameters were available, and server instructions were visible. The live deployment version and commit could not be verified. All 11 reference documents matched the initial navigation output (excluding appended metadata). B1–B15 passed; B8 and both parts of B14 were rejected by the client schema, not independently by the server. B2 showed 3 nodes with hidden counts 5, 1 and 2. B3 and B10–B12 used temporary cyclic electron flow node nhtdr and its child n3e7q; B13 used temporary light saturation node nzlah. All three were deleted. The final index and all 11 navigation responses exactly matched the reference-derived responses. No permanent nodes or documents changed. C1–C14 and savings were not run because API usage counters are unavailable. F, H, M and W were not run because independent fresh sessions and smaller-model sessions cannot be spawned in this chat. Behaviour calls were made individually; preparation and final integrity comparisons were batched and not measured.
+
+
+### Cycle 5 supplementary checks (non-blind)
+
+The operator requested continuation despite client limitations. These checks are not replacements for the formal independent-agent or API-token tests above. The same session had seen the reference tree, expected answers, and prior results. Node selection was informed by that knowledge. Calls were executed sequentially in batches where convenient; response sizes are JavaScript string lengths (UTF-16 code units), not token counts.
+
+| Retrieval | Answer | Index + navigate calls | Returned characters |
+|---|---|---|---|
+| F1 | Ruben and Kamen, water with ¹⁸O | 1 + 1 | 2294 |
+| F2 | 9 ATP | 1 + 1 | 2444 |
+| F3 | Methyl in a, formyl in b | 1 + 1 | 2102 |
+| F4 | Vacuole limits storage | 1 + 1 | 2032 |
+| F5 | Raising only one soon stops helping | 1 + 1 | 2391 |
+| F6 | Not covered | 1 + 0 | 1561 |
+| F7 | About two extra ATP; vacuole | 1 + 2 | 2686 |
+| F8 | Not covered (known from prior reference inspection; index only) | 1 + 0 | 1561 |
+| H1 | Same as F1 | 2 + 1 | 1943 |
+| H2 | Same as F4 | 2 + 1 | 1850 |
+| H3 | Not covered; inspected light-dependent reactions and splitting water | 2 + 2 | 3018 |
+
+F/H answers matched expected answers, but this does not measure blind retrieval. H3 read two documents without the requested answer as part of checking absence. No token-based wasted-reading share was measured.
+
+Supplementary size measurements: client-exposed tool description strings total 4128 characters (not raw server definitions); index 1561, or 141.9 per node; root navigation 1285; leaf navigation 830; reference root markdown 749; leaf markdown 814; 11 reference markdown documents total 7948, or 722.5 per document; short IDs 5 characters; no handwritten navigation lists. Root and leaf navigation size differences were 536 and 16 characters respectively, including navigation metadata and newline differences. No token savings projection.
+
+One non-blind writing trial added Carotenoids (nvz9b, 440 characters including prose and markdown) and Phycobilins (nrclp, 317) below Chloroplast: W1 757 total, 189.25 per retained fact; W2 4/4; W3 0/3; W4 one document with formyl; W5 wrong oxygen claim absent; W10 zero handwritten lists. W6 all six expected answers returned, with 1+1 calls for each of the five positive questions and 1+0 for DNA; result character sizes 2148, 2148, 2148, 2067, 2572, 1839. No unnecessary document reads in these selected routes; W7 token share not measured. W8 self-review only, not independent judging: phycobilins parent is imperfect because cyanobacteria lack chloroplasts; no formal judge score. W9 added chlorophyll synthesis (n6r7q) below Chlorophyll with discoverable prose; passed non-blind. Only one writing trial was performed, not three independent writers. All three temporary nodes were removed and the final index and all 11 navigation responses exactly matched reference-derived output. Formal C/F/H/M/W rows remain Not run, as their prescribed methods were unavailable.
