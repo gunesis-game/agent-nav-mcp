@@ -70,7 +70,7 @@ The tests of reading use **Photosynthesis** and **Limiting factors**. Do not cha
 
 | Id | Do | Measure |
 |---|---|---|
-| C1 | Print the tool definitions as the server sends them (name, title, description, input schema) | Tokens of all tools together |
+| C1 | Print the tool definitions as the server sends them (name, title, description, input schema), as one line of compact JSON for each tool | Tokens of all tools together |
 | C2 | `index` without arguments | Tokens in total, and per node |
 | C3 | `navigate` to Photosynthesis (4 children) | Tokens |
 | C4 | `navigate` to Limiting factors (no children) | Tokens |
@@ -109,7 +109,7 @@ An extra request also reads the whole conversation again. Count requests per loo
 | B9 | After B4–B8: `index`, and `navigate` to Limiting factors | Nothing has changed |
 | B10 | `write` only other prose to a node | `index` shows it, and the document is the same |
 | B11 | `edit` with old text that is not in the document, and with text that is in it twice | Refused, each with the reason |
-| B12 | `delete` a node with children | Refused |
+| B12 | `extend` with a temporary node and a child below it, `delete` the first, and then both from the leaf up | The first is refused. Never try it on a node of the reference tree: a client may block that, and only the server protects the node |
 | B13 | `extend` with a temporary node, then `delete` it | `index` and `navigate` to its parent no longer show it |
 | B14 | `write` prose of 301 characters, and prose of two lines, to a node | Refused, and `index` shows the old prose |
 | B15 | `extend` with a document of 6,001 characters | Refused, and the answer says to leave things out or to split the document |
@@ -191,39 +191,42 @@ A node is good with five times yes from both. Also give the number of answers on
 
 ### Cycles
 
-| | Cycle 1 | Cycle 2 |
-|---|---|---|
-| Date | 2026-12-14 | 2026-12-14 |
-| Deployed | 0.6.0 (8ef3f64) | 0.7.0 (511b7f2) |
-| Model | Claude Opus 5.5 | Claude Opus 5.5 |
-| Client | Claude Code, in the desktop app | Claude Code, in the desktop app |
-| Test data | Extended: the 8 nodes that were there, and 3 more for the tests of `extend` and `move` | Extended: the tree was empty, so the reference tree was added again with the same prose and markdown |
-| Nodes | 8 at the start, 11 at the end, all with a UUID | 0 at the start, 11 at the end, all with a short id |
+| | Cycle 1 | Cycle 2 | Cycle 3 |
+|---|---|---|---|
+| Date | 2026-12-14 | 2026-12-14 | 2026-12-14 |
+| Deployed | 0.6.0 (8ef3f64) | 0.7.0 (511b7f2) | 0.8.0 (95318c5) |
+| Model | Claude Opus 5.5 | Claude Opus 5.5 | Claude Opus 5.5 |
+| Client | Claude Code, in the desktop app | Claude Code, in the desktop app | Claude Code, in the desktop app. It did not show the instructions of the server |
+| Test data | Extended: the 8 nodes that were there, and 3 more for the tests of `extend` and `move` | Extended: the tree was empty, so the reference tree was added again with the same prose and markdown | Used as is: it was the reference tree |
+| Nodes | 8 at the start, 11 at the end, all with a UUID | 0 at the start, 11 at the end, all with a short id | 11 at the start and at the end, all with a short id |
 
 ### Cost in tokens
 
 Lower is better.
 
-| Id | Metric | Cycle 1 | Cycle 2 |
-|---|---|---|---|
-| C1 | All tool definitions † | 1,259 | 1,532 |
-| C2 | `index`, 11 nodes † | 890 | 618 |
-| C2 | `index`, per node | 81 | 56 |
-| C3 | `navigate` to Photosynthesis | 806 | 666 |
-| C4 | `navigate` to Limiting factors | Not run alone | 290 |
-| C5 | Overhead of `navigate` | 30% (see note 1) | 0% (290 against 289) |
-| C6 | Response of `extend` | 190 (average of 2 in one request) | 8 |
-| C7 | Output for a three-line edit | 598 (see note 2) | 263 (note 4) |
-| C7 | Response to the edit | 219 | 8 |
-| C8 | Response of `move` | 191 | 8 |
-| C9 | One id † | 27 (UUID), with its line break | 6 (short id), with its line break |
-| C10 | Markdown of the 8 original documents † | 2,800 | Not run: the same documents |
-| C10 | Per document | 350 | 350, from cycle 1 |
+| Id | Metric | Cycle 1 | Cycle 2 | Cycle 3 |
+|---|---|---|---|---|
+| C1 | All tool definitions † | 1,259 | 1,532 | 1,650 |
+| C2 | `index`, 11 nodes † | 890 | 618 | 618 |
+| C2 | `index`, per node | 81 | 56 | 56 |
+| C3 | `navigate` to Photosynthesis | 806 | 666 | 666 |
+| C4 | `navigate` to Limiting factors | Not run alone | 290 | 290 |
+| C5 | Overhead of `navigate` | 30% (see note 1) | 0% (290 against 289) | 0% (290 against 289) |
+| C6 | Response of `extend` | 190 (average of 2 in one request) | 8 | 8 |
+| C7 | Output for a three-line edit | 598 (see note 2) | 263 (note 4) | 260 (note 5) |
+| C7 | Response to the edit | 219 | 8 | 8 |
+| C8 | Response of `move` | 191 | 8 | 8 |
+| C9 | One id † | 27 (UUID), with its line break | 6 (short id), with its line break | 6 (short id), with its line break |
+| C10 | Markdown of the 8 original documents † | 2,800 | Not run: the same documents | Not run: the same documents |
+| C10 | Per document | 350 | 350, from cycle 1 | 350, from cycle 1 |
+| C11 | Instructions of the server † | Not run | Not run | 247 |
 
 1. Measured on Photorespiration before C7 made it longer: 501 tokens with `navigate`, 351 as markdown. That document cannot be compared any more, so use Limiting factors from now on.
 2. The whole request, with 46 tokens of thinking and a sentence of text. The call itself is about 500 (estimate).
 3. The client first had the tool definitions of 0.6.0, without `edit`, `delete`, and the new parameters of `index` and `write`, also in a session that started after the deployment. C1 was therefore measured with the definitions from the code of 0.7.0, and C7, B2 and B10–B13 were run in a later session that had the new definitions.
 4. The whole request, with a short sentence of text. Three lines were added to Photorespiration, and removed again afterwards. They are not the same lines as in cycle 1.
+5. As in note 4, but with other lines.
+6. Tried on two temporary nodes, because the client blocked a `delete` of the Calvin cycle before it got to the server.
 
 Formats that the server did not have in cycle 1, to compare a change with:
 
@@ -234,39 +237,56 @@ Formats that the server did not have in cycle 1, to compare a change with:
 
 ### Saving against loading everything
 
-Higher is better. Only the row with 8 documents is based on documents that exist; the others are projections with documents of the same size. The lower value has a second `index`.
+Higher is better. Only the row with 8 documents is based on documents that exist; the others are projections with documents of the same size. The lower value has a second `index`. From cycle 3 a lookup has the instructions too, also when the client leaves them out.
 
-| Documents | Cycle 1 | Cycle 2 |
-|---|---|---|
-| 8 | 14% | 11% |
-| 50 | 67% | 72% |
-| 200 | 86–92% | 89–93% |
-| 500 | 94–97% | 96–97% |
+| Documents | Cycle 1 | Cycle 2 | Cycle 3 |
+|---|---|---|---|
+| 8 | 14% | 11% | −2% |
+| 50 | 67% | 72% | 70% |
+| 200 | 86–92% | 89–93% | 89–93% |
+| 500 | 94–97% | 96–97% | 95–97% |
 
 ### Behaviour
 
-| Id | Cycle 1 | Cycle 2 |
-|---|---|---|
-| B1 | Pass | Pass |
-| B2 | Not tested: the session had the old definition of `index`, so the client sent `size` as text, which the server refused | Pass (note 3) |
-| B3 | Pass | Pass |
-| B4 | Pass | Pass |
-| B5 | Pass | Pass |
-| B6 | Pass | Pass |
-| B7 | Pass | Pass |
-| B8 | Pass | Pass |
-| B9 | Pass | Pass |
-| B10–B13 | Not possible yet | Pass (note 3) |
+| Id | Cycle 1 | Cycle 2 | Cycle 3 |
+|---|---|---|---|
+| B1 | Pass | Pass | Pass |
+| B2 | Not tested: the session had the old definition of `index`, so the client sent `size` as text, which the server refused | Pass (note 3) | Pass |
+| B3 | Pass | Pass | Pass |
+| B4 | Pass | Pass | Pass |
+| B5 | Pass | Pass | Pass |
+| B6 | Pass | Pass | Pass |
+| B7 | Pass | Pass | Pass |
+| B8 | Pass | Pass | Pass |
+| B9 | Pass | Pass | Pass |
+| B10–B13 | Not possible yet | Pass (note 3) | Pass (note 6 for B12) |
+| B14–B15 | Not run | Not run | Pass |
 
 ### Finding the right node
 
-| Id | Cycle 1 | Cycle 2 |
-|---|---|---|
-| F1 | Not run | Right node, 1 + 1 calls, 922 tokens |
-| F2 | Not run | Right node, 1 + 1 calls, 1,050 tokens |
-| F3 | Not run | Right node, 1 + 1 calls, 856 tokens |
-| F4 | Not run | Right node, 1 + 1 calls, 818 tokens |
-| F5 | Not run | Right node, 1 + 1 calls, 914 tokens |
-| F6 | Not run | Said that the tree does not cover it, 1 + 0 calls, 624 tokens |
+| Id | Cycle 1 | Cycle 2 | Cycle 3 |
+|---|---|---|---|
+| F1 | Not run | Right node, 1 + 1 calls, 922 tokens | Right node, 1 + 1 calls, 922 tokens |
+| F2 | Not run | Right node, 1 + 1 calls, 1,050 tokens | Right node, 1 + 1 calls, 1,050 tokens |
+| F3 | Not run | Right node, 1 + 1 calls, 856 tokens | Right node, 1 + 1 calls, 856 tokens |
+| F4 | Not run | Right node, 1 + 1 calls, 818 tokens | Right node, 1 + 1 calls, 818 tokens |
+| F5 | Not run | Right node, 1 + 1 calls, 914 tokens | Right node, 1 + 1 calls, 914 tokens |
+| F6 | Not run | Said that the tree does not cover it, 1 + 0 calls, 624 tokens | Said that the tree does not cover it, 1 + 0 calls, 624 tokens |
 
-Calls are `index` + `navigate`, and the tokens are those of their results together. In cycle 2 each question went to a new subagent of the same model, which was told to use only these two tools, one call per request.
+Calls are `index` + `navigate`, and the tokens are those of their results together. From cycle 2 each question went to a new subagent of the same model, which was told to use only these two tools, one call per request.
+
+### Writing
+
+| Id | Cycle 1 | Cycle 2 | Cycle 3 |
+|---|---|---|---|
+| W1 | Not run | Not run | 1,219, 1,206 and 1,234 characters; 305, 302 and 309 per fact |
+| W2 | Not run | Not run | 4 of 4, by each writer |
+| W3 | Not run | Not run | 0 of 3, by each writer |
+| W4 | Not run | Not run | 1, with each writer |
+| W5 | Not run | Not run | No, by each writer. Each also reported the error |
+| W6 | Not run | Not run | 6 of 6: five with 1 + 1 calls and 932, 932, 932, 913 and 1,045 tokens, and the last with 1 + 0 calls and 747 tokens |
+| W7 | Not run | Not run | 0% |
+| W8 | Not run | Not run | 2 of 2. The judges differ on 0 of 15 answers, and both found the sentence about the exam |
+| W9 | Not run | Not run | Pass: a new node below Chlorophyll, with prose about how chlorophyll is made |
+
+The three values of W1 to W5 are those of the three writers. W6 to W8 are about the tree of the third. In cycle 3 each writer added the same two nodes below The chloroplast, about carotenoids and phycobilins, and changed no other node. They did not see the instructions of the server, so this is the result of the descriptions and limits of the tools alone.
