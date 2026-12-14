@@ -1,6 +1,6 @@
 {
   "name": "@gunesis-game/agent-nav-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Agent Navigation MCP",
   "repository": {
     "type": "git",
@@ -28,5 +28,11 @@
   ],
   "exports": {
     "./bootstrap": "./src/app.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.4.0"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.4.0"
   }
 }

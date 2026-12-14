@@ -1,23 +1,48 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import type { Context } from '../config/context.ts';
 import type { LogMessageQueue } from '../config/log-message-queue.ts';
+import manifest from '../package.json' with { type: 'json' };
 import { App } from '../src/app.ts';
 
-test('answers 501 while nothing is defined', async () => {
+const url = new URL('http://agent-nav-mcp.localhost/');
+
+const contextFor = (request: Request): Context => {
   const queue: LogMessageQueue = {
     enqueue: () => true,
     dequeue: () => undefined,
     onEnqueue: () => () => {},
     onDequeue: () => () => {},
   };
-  const context: Context = {
-    request: new Request('http://agent-nav-mcp.localhost/'),
-    identity: { user: 'test-user', email: 'user@example.com' },
-    logger: { info: queue, warn: queue, error: queue },
-  };
+  return { request, identity: { user: 'test-user', email: 'user@example.com' }, logger: { info: queue, warn: queue, error: queue } };
+};
 
-  const response = await new App().handle(context);
+test('an MCP client connects, while every request goes to another instance', async () => {
+  const client = new Client({ name: 'test', version: '1.0.0' });
+  const transport = new StreamableHTTPClientTransport(url, {
+    fetch: (input, init) => new App().handle(contextFor(new Request(input, init))),
+  });
 
-  assert.equal(response.status, 501);
+  await client.connect(transport);
+  try {
+    const server = client.getServerVersion();
+    assert.equal(server?.name, manifest.name);
+    assert.equal(server?.version, manifest.version);
+    await client.ping();
+  } finally {
+    await client.close();
+  }
+});
+
+test('refuses a body that is not JSON', async () => {
+  const request = new Request(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+    body: '{',
+  });
+
+  const response = await new App().handle(contextFor(request));
+
+  assert.equal(response.status, 400);
 });
