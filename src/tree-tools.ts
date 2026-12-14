@@ -2,7 +2,7 @@ import { fromJsonSchema, type CallToolResult, type McpServer } from '@modelconte
 import type { Logger } from '../config/logger.ts';
 import { Refusal } from './refusal.ts';
 import type { TreeNode } from './tree-node.ts';
-import type { TreeStore } from './tree-store.ts';
+import { TreeStore } from './tree-store.ts';
 import type { TreeView } from './tree-view.ts';
 
 /**
@@ -11,6 +11,19 @@ import type { TreeView } from './tree-view.ts';
  * one that exists, or its end.
  */
 export class TreeTools {
+  /**
+   * The principles of the tree, which a client can give to the AI before it uses a tool. Not every client does, so the
+   * tools also work without them.
+   */
+  static readonly instructions = [
+    'A tree of short documents that AIs share. It gives an AI what a prompt needs, and nothing else to read. These principles come first:',
+    '- Every child truly belongs to its parent: its subject is a part, a kind or a detail of what the parent covers, and not just something similar or mentioned there. What belongs nowhere stays out of the tree.',
+    '- Each node has one subject, is clear on its own, and says what no other node says.',
+    '- The prose of a node says exactly what its document covers, because an AI chooses by the prose alone.',
+    '- Every later AI reads again what you write. Leave out filler, and what you do not know to be true.',
+    'To read, call index, go to the node that matches best with navigate, and stop when you have what you need. Before you write, look for a node that covers the subject already, and improve that one.',
+  ].join('\n');
+
   readonly #store: TreeStore;
 
   constructor(store: TreeStore) {
@@ -21,8 +34,20 @@ export class TreeTools {
     const defaultSize = 50;
     const reads = { readOnlyHint: true, openWorldHint: false };
     const id = { type: 'string', description: 'The id of the node.' } as const;
-    const prose = { type: 'string', pattern: '\\S', description: 'What an AI reads in index to judge whether this node matches a prompt: what it covers, in natural language.' } as const;
-    const markdown = { type: 'string', pattern: '\\S', description: 'The whole document.' } as const;
+    const prose = {
+      type: 'string',
+      // One line, because index gives each node a line of its own.
+      pattern: '^(?=.*\\S).*$',
+      maxLength: 300,
+      description: 'What an AI reads in index to judge whether this node matches a prompt: what it covers, in one short '
+        + 'line of natural language.',
+    } as const;
+    const markdown = {
+      type: 'string',
+      pattern: '\\S',
+      description: `The whole document, of at most ${TreeStore.longestDocument} characters, about one subject. Leave out `
+        + 'filler, and a list of the nodes below it, because navigate adds that.',
+    } as const;
     server.registerTool('index', {
       title: 'Index',
       description: 'Summarizes the tree, with the [id] and the prose of each node, and every child indented below its '
@@ -55,18 +80,18 @@ export class TreeTools {
     }, ({ id }) => this.#answer(logger, () => this.#navigate(id)));
     server.registerTool('extend', {
       title: 'Extend',
-      description: 'Adds a node with a markdown document to the tree, below its parent, and returns its id. The tree is '
-        + 'only useful if every child truly belongs to its parent: its subject is a part, a kind or a detail of what the '
-        + 'parent covers, and not just something similar or mentioned there. That is for you to judge. Call index first, '
-        + 'also for the nodes not shown where the subject can be, and use edit or write instead if a node covers it '
-        + 'already. Then go down with navigate to the most specific node that the subject belongs to, and read it before '
-        + 'you choose it as the parent. If no node fits better than the root, the root is the parent.',
+      description: 'Adds a node with a markdown document to the tree, below its parent, and returns its id. Its '
+        + 'subject has to be a part, a kind or a detail of what the parent covers. Call index first, also for the nodes '
+        + 'not shown where the subject can be, and use edit or write instead if a node covers it already. Then '
+        + 'go down with navigate to the most specific node that the subject belongs to, and read it before you choose it '
+        + 'as the parent. The root is the parent only if the subject belongs there and no other node fits better. If it '
+        + 'does not belong in the tree at all, do not add it, and say so.',
       inputSchema: fromJsonSchema<{ parent?: string; prose: string; markdown: string }>({
         type: 'object',
         properties: {
           parent: { type: 'string', description: 'The id of the parent. Leave it out only for the first node of an empty tree, which has to cover everything that will come below it.' },
           prose,
-          markdown: { ...markdown, description: 'The whole document. Leave out a list of the nodes below it, because navigate adds that.' },
+          markdown,
         },
         required: ['prose', 'markdown'],
         additionalProperties: false,
@@ -76,7 +101,8 @@ export class TreeTools {
     server.registerTool('edit', {
       title: 'Edit',
       description: 'Replaces one piece of text in the markdown document of a node. Use this for a small change, and write '
-        + 'for a new document. Call navigate first for the exact text.',
+        + 'for a new document. Call navigate first for the exact text. If the prose no longer says what the node covers '
+        + 'after this, replace it with write.',
       inputSchema: fromJsonSchema<{ id: string; old: string; new: string }>({
         type: 'object',
         properties: {

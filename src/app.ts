@@ -35,7 +35,7 @@ export class App implements HubChannel<'agent-nav-mcp'> {
   }
 
   #createServer(logger: Logger): McpServer {
-    const server = new McpServer({ name: manifest.name, version: manifest.version });
+    const server = new McpServer({ name: manifest.name, version: manifest.version }, { instructions: TreeTools.instructions });
     this.#treeTools.register(server, logger);
     return server;
   }

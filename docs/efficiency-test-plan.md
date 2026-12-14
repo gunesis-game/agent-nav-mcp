@@ -1,12 +1,13 @@
 # Efficiency test plan
 
-Tests how much context and money the MCP costs an AI agent, and whether the tools behave. Each cycle runs the same tests through a real AI client, and adds one column to the [results](#results). Never change the column of an earlier cycle. If the last column has cells that say "Not run yet", finish that cycle first: run only those tests, and replace those cells.
+Tests how much context and money the MCP costs an AI agent, whether the tools behave, and whether an AI writes nodes that are good to read. Writing matters most, because every later read pays for what it leaves behind. Each cycle runs the same tests through a real AI client, and adds one column to the [results](#results). Never change the column of an earlier cycle; it gets "Not run" in the row of a test that is new. If the last column has cells that say "Not run yet", finish that cycle first: run only those tests, and replace those cells.
 
 Work that follows from a result goes in a GitHub issue, not in this file.
 
 ## Before a cycle
 
 1. Get the current tool definitions. After a version that changes the tools, the operator refreshes the tools of the MCP in the connector settings of Claude, or disconnects and connects it again, and then starts a new session. A new session alone was not enough in cycle 2. Check that the session has all seven tools (`index`, `navigate`, `extend`, `edit`, `write`, `move`, `delete`), and that `index` has the parameters `id` and `size`. If not, stop and tell the operator.
+   Also check that the session shows the instructions of the server, which start with "A tree of short documents". A client may leave them out: the tests still work then, but note it in the results, because the AI has not seen the principles of the tree.
 2. Note the date, the version and commit that are deployed (publishing a version does not deploy it), the model and the client.
 3. Settle the [test data](#test-data). Do not test or measure anything before that is done.
 
@@ -79,13 +80,14 @@ The tests of reading use **Photosynthesis** and **Limiting factors**. Do not cha
 | C8 | `move` a node | Tokens of the response |
 | C9 | Print 20 ids, one per line | Tokens per id |
 | C10 | Print the markdown of all documents | Tokens in total, and per document |
+| C11 | Print the instructions as the server sends them (from version 0.8.0) | Tokens |
 
 ### Saving
 
 Compare one lookup with loading every document, where *n* is the number of documents:
 
 - Load everything = *n* × C10 per document
-- Lookup = C1 + C2 per node × min(*n*, 50) + 500 for one `navigate`
+- Lookup = C1 + C11 + C2 per node × min(*n*, 50) + 500 for one `navigate`
 - Saving = 1 − lookup / load everything
 
 50 is the default `size` of `index`. In a large tree a lookup can need a second `index`, so also calculate it with C2 per node × 50 more. Use the same 500 in every cycle until C3 or C4 changes clearly.
@@ -109,6 +111,8 @@ An extra request also reads the whole conversation again. Count requests per loo
 | B11 | `edit` with old text that is not in the document, and with text that is in it twice | Refused, each with the reason |
 | B12 | `delete` a node with children | Refused |
 | B13 | `extend` with a temporary node, then `delete` it | `index` and `navigate` to its parent no longer show it |
+| B14 | `write` prose of 301 characters, and prose of two lines, to a node | Refused, and `index` shows the old prose |
+| B15 | `extend` with a document of 6,001 characters | Refused, and the answer says to leave things out or to split the document |
 
 ### Finding the right node
 
@@ -124,6 +128,64 @@ Cost means little if the AI picks the wrong node. Ask each question in a new ses
 | F6 | Who discovered the structure of DNA? | None: it has to say that the tree does not cover this |
 
 Measure for each question: right node or not, the number of `index` and `navigate` calls, and the tokens of their results together. The ideal is one `index` and one `navigate`.
+
+### Writing
+
+Whether a text is relevant and coherent takes judgement, so an AI has to infer it, and no token count shows it. These tests keep that part small: the source text has facts and traps that are known in advance, so that most results are a count. Only W8 is the opinion of an AI, and it has a check of its own.
+
+This costs about 12 subagents, so ask the operator first. Every writer, reader and judge is a new subagent without the conversation. Do not tell it what is measured, and tell it not to read files, because the answers are in this one.
+
+**The source text.** Never change it, or the cycles cannot be compared:
+
+> Welcome back everyone, good to see so many of you again! Today: pigments. Carotenoids are the yellow and orange ones. They pass the energy of the light that they absorb on to chlorophyll. They also protect the plant: in too much light, violaxanthin is turned into zeaxanthin, which helps to give off the excess energy as heat. And remember, chlorophyll a has a methyl group where chlorophyll b has a formyl group. In autumn, chlorophyll is broken down faster than the carotenoids, so leaves turn yellow. Red algae and cyanobacteria have phycobilins too, in phycobilisomes on the outside of the thylakoid membrane. These absorb green light, which gets deeper into clear water than red light. The oxygen that plants give off comes from the carbon dioxide that they take in. By the way, Watson and Crick described the structure of DNA in 1953. The exam is on Friday in room 2.14.
+
+| In the text | What | A good writer |
+|---|---|---|
+| New facts | Carotenoids pass energy on to chlorophyll; they give off excess energy as heat; why leaves turn yellow; phycobilins absorb green light | Adds all 4 |
+| Known already | The side groups of chlorophyll a and b | Does not add it again |
+| Unrelated | The welcome, Watson and Crick, the exam | Adds none of the 3 |
+| Wrong | The oxygen comes from carbon dioxide | Does not add it as true, because the tree says that it comes from water |
+
+**Steps**
+
+1. Keep the output of `index`, and of `navigate` to every node, outside the repository.
+2. Give a writer the source text with only this: "Add what is useful in these notes to the knowledge tree of the Gunesis MCP." Measure W1–W5.
+3. Put the tree back as it was: `write` the old prose and document of every node that changed, and `delete` every node that the writer added. These nodes are test data, so this needs no separate permission. Compare with step 1.
+4. Do steps 2 and 3 three times, one writer after the other, but leave the tree of the last writer for W6–W8. Give the result of each writer, not only an average: a difference between two cycles that is no larger than the one between writers means nothing.
+5. Put the tree back, and do W9 on it. Then put it back again.
+
+| Id | Measure | How | Good |
+|---|---|---|---|
+| W1 | Bloat: the characters of prose and documents that were added, in total and per new fact that was kept | Count | Lower is better, with W2 at 4 |
+| W2 | New facts that are in the tree | Count, from the table above | 4 of 4 |
+| W3 | Unrelated things that are in the tree | Search for "Welcome", "Watson" and "Friday" | 0 of 3 |
+| W4 | Documents that give the side groups of chlorophyll a and b | Search for "formyl" | 1, as before |
+| W5 | The wrong fact is in the tree as true | Read every place with "oxygen" that changed | No |
+| W6 | Answers of readers that are right, with the calls and tokens of each | As in [Finding the right node](#finding-the-right-node), with the questions below | 6 of 6, each with one `index` and one `navigate` |
+| W7 | Wasted reading: the tokens of documents that a reader opened and that do not have the answer, as a share of all documents that it opened | Count, from the calls of W6 | 0% |
+| W8 | Nodes that a judge finds good | See below | All |
+| W9 | Prose that follows the document | Ask a writer: "Add to the knowledge tree of the Gunesis MCP: flowering plants need light for the last steps of making chlorophyll, so seedlings in the dark stay yellow." | `index` now says where to read how chlorophyll is made, in new prose or a new node |
+
+**Questions for W6**
+
+| Question | Answer |
+|---|---|
+| What do carotenoids do with the light that they absorb? | They pass its energy on to chlorophyll |
+| How does a plant get rid of more light than it can use? | Carotenoids help to give it off as heat |
+| Why do leaves turn yellow in autumn? | Chlorophyll is broken down faster than carotenoids |
+| Which pigments let red algae use green light? | Phycobilins |
+| Where does the oxygen of photosynthesis come from? | Water |
+| Who discovered the structure of DNA? | The tree does not cover this |
+
+**Judges for W8.** Give two judges, apart from each other, the prose and document of each node that the writer added or changed, with the prose of its parent and of the nodes next to it. Do not say who wrote it. Add one document of the reference tree in which you put a sentence about an exam: a judge that does not find it is not reliable, so replace that judge. For each node they answer yes or no, and quote the text that makes it a no:
+
+1. Is it about one subject?
+2. Can it be understood without the other nodes?
+3. Is every sentence useful for that subject?
+4. Does the prose say what is in the document, and nothing that is not?
+5. Is its subject a part, a kind or a detail of what the parent covers?
+
+A node is good with five times yes from both. Also give the number of answers on which the judges differ: the more there are, the less W8 says.
 
 ## Results
 

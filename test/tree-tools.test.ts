@@ -166,6 +166,33 @@ test('edit refuses text that is not there or not only once, and an empty documen
   assert.equal(await read(id), 'aaa b');
 });
 
+test('refuses a document that is too long, however it gets that long, and says what to do', async (t) => {
+  const { call, extend, read } = await start(t);
+  const id = await extend('everything');
+  const longest = 'a'.repeat(5999) + 'b';
+  assert.equal((await call('write', { id, markdown: longest })).text, 'Done.');
+
+  for (const [name, args] of [
+    ['extend', { parent: id, prose: 'a', markdown: `${longest}c` }],
+    ['write', { id, prose: 'new', markdown: `${longest}c` }],
+    ['edit', { id, old: 'b', new: 'bc' }],
+  ] as const) {
+    const { text, isError } = await call(name, args);
+    assert.equal(isError, true, name);
+    assert.match(text, /would have 6001 characters, and the most is 6000\. .+ its own node below this one\.$/);
+  }
+  assert.equal(await read(id), longest);
+  assert.equal((await call('index')).text, `[${id}] everything`);
+});
+
+test('takes prose of at most 300 characters', async (t) => {
+  const { call, extend } = await start(t);
+  const id = await extend('a'.repeat(300));
+
+  assert.equal((await call('write', { id, prose: 'a'.repeat(301) })).isError, true);
+  assert.equal((await call('index')).text, `[${id}] ${'a'.repeat(300)}`);
+});
+
 test('delete removes a leaf with its document, up to the last node, and refuses a node that leads to others', async (t) => {
   const { path, call, extend } = await start(t);
   const root = await extend('everything');
@@ -225,10 +252,12 @@ test('refuses what does not fit in the tree, and changes nothing', async (t) => 
     ['extend', { prose: 'a second root', markdown: 'a' }],
     ['extend', { parent: 'dog', prose: 'a', markdown: 'a' }],
     ['extend', { parent: id, prose: ' ', markdown: 'a' }],
+    ['extend', { parent: id, prose: 'a\nb', markdown: 'a' }],
     ['extend', { parent: id, prose: 'a', markdown: '' }],
     ['write', { id: 'dog', markdown: 'a' }],
     ['write', { id, markdown: '' }],
     ['write', { id, prose: ' ' }],
+    ['write', { id, prose: 'a\n' }],
     ['write', { id }],
     ['edit', { id: 'dog', old: 'a', new: 'b' }],
     ['edit', { id, old: '', new: 'b' }],

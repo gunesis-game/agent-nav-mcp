@@ -13,6 +13,9 @@ import { Tree } from './tree.ts';
  * so that no change is based on a tree that another one is replacing. The root lets no other instance use the folder.
  */
 export class TreeStore {
+  /** In characters. An AI always reads a whole document, so this limits what one step through the tree can cost. */
+  static readonly longestDocument = 6000;
+
   readonly #folder: TreeFolder;
   #last: Promise<unknown> = Promise.resolve();
 
@@ -39,6 +42,7 @@ export class TreeStore {
   /** Adds a leaf with its document, and returns its id. Only the first node has no parent. */
   extend(parentId: string | undefined, prose: string, markdown: string): Promise<string> {
     return this.#inTurn(async () => {
+      this.#checkLength(markdown);
       const before = await this.#readTree();
       const id = this.#createId(before);
       const leaf: TreeNode = { prose, node: { id, filepath: `${id}.md`, 'leads-to': [] } };
@@ -55,7 +59,10 @@ export class TreeStore {
     return this.#inTurn(async () => {
       const tree = await this.#readTree();
       const { filepath } = tree.get(id).node;
-      if (markdown !== undefined) await this.#write(filepath, markdown);
+      if (markdown !== undefined) {
+        this.#checkLength(markdown);
+        await this.#write(filepath, markdown);
+      }
       if (prose !== undefined) await this.#writeTree(tree.describe(id, prose));
     });
   }
@@ -70,6 +77,7 @@ export class TreeStore {
       if (start !== markdown.lastIndexOf(old)) throw new Refusal('The old text is in the document more than once. Include more of the text around it.');
       const edited = markdown.slice(0, start) + replacement + markdown.slice(start + old.length);
       if (edited.trim() === '') throw new Refusal('This would leave the document empty.');
+      this.#checkLength(edited);
       await this.#write(node.node.filepath, edited);
     });
   }
@@ -88,6 +96,12 @@ export class TreeStore {
       await this.#writeTree(tree.delete(id));
       await rm(this.#path(filepath), { force: true });
     });
+  }
+
+  #checkLength(markdown: string): void {
+    if (markdown.length <= TreeStore.longestDocument) return;
+    throw new Refusal(`The document would have ${markdown.length} characters, and the most is ${TreeStore.longestDocument}. `
+      + 'Leave out what is not needed, or give a part with a subject of its own its own node below this one.');
   }
 
   /** Short, because an AI reads and repeats ids all the time. With the "n", no file gets a name that Windows reserves, like com1. */

@@ -10,6 +10,7 @@ import manifest from '../package.json' with { type: 'json' };
 import { App } from '../src/app.ts';
 import type { Incoming } from '../src/incoming.ts';
 import type { TreeFolder } from '../src/tree-folder.ts';
+import { TreeTools } from '../src/tree-tools.ts';
 
 const url = new URL('http://agent-nav-mcp.localhost/');
 const folder: TreeFolder = { path: await mkdtemp(join(tmpdir(), 'tree-')) };
@@ -76,6 +77,7 @@ for (const [way, fetch] of [['over HTTP', overHttp], ['over the channel', overCh
         const server = client.getServerVersion();
         assert.equal(server?.name, manifest.name);
         assert.equal(server?.version, manifest.version);
+        assert.equal(client.getInstructions(), TreeTools.instructions);
         assert.equal(client.getNegotiatedProtocolVersion() === '2026-07-28', mode !== 'legacy');
         const { tools } = await client.listTools();
         assert.deepEqual(tools.map((tool) => tool.name), ['index', 'navigate', 'extend', 'edit', 'write', 'move', 'delete']);
