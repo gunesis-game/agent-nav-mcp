@@ -2,6 +2,13 @@
 
 This file holds the working rules and code standards for AI agents in this repository. Project-specific documentation will be added as the new direction takes shape.
 
+## Contract
+
+This project is an app under the [cf-infra-app](https://github.com/gunesis-game/cf-infra-app) contract. **The contract overrides every other authority, including this file.** Its README says what an app must do and which files and settings it manages.
+
+- The contract plugin applies and checks the contract on every pnpm command. Commit everything it writes, and never edit `config/` or the settings it manages.
+- A problem in the contract is fixed in cf-infra-app, never worked around here.
+
 ## Session start (Claude)
 
 1. **Check gh.** Run `gh auth status`. The expected login is `gunesis-game-owner` (keyring) with `repo` and `workflow` scopes.
@@ -30,9 +37,9 @@ This file holds the working rules and code standards for AI agents in this repos
 - ESM modules and ES6+ classes and methods. Single responsibility, with exactly one exported implementation class per file; type-only files are permitted.
 - Explicit composition and short, directed dependencies. No circular imports, service locators, re-export barrels or speculative layers. Keep call paths simple and reviewable.
 - TypeScript runs directly on Node.js native type stripping: no tsc, ts-node, tsx or transpilers. Use erasable syntax, explicit `.ts` imports and `import type` where needed. Native execution does not type-check; do not claim otherwise.
-- Use the latest stable Node.js and pnpm with exact, reproducible pins. Use pnpm exclusively; never npm, npx or yarn.
+- The contract sets the Node.js and pnpm versions. Use pnpm exclusively; never npm, npx or yarn.
 - One root `package.json`, one `pnpm-workspace.yaml`, one committed `pnpm-lock.yaml`. Modules are source directories, not separate packages.
-- Dependencies must be at least ten days old, transitive ones included, with no unapproved build scripts and no lockfile trust bypass.
+- The contract sets the minimum age, build script and lockfile trust rules for dependencies, transitive ones included. Pin direct dependencies exactly.
 - Tests use the native Node test runner through pnpm. Never report a full suite as passing from a partial local run.
 
 ## AI agent identity

@@ -1,0 +1,13 @@
+# https://pnpm.io/settings/dependency-resolution (v12x)
+# https://pnpm.io/supply-chain-security (v12x)
+minimumReleaseAge: 10080
+minimumReleaseAgeExclude:
+  - '@gunesis-game/*'
+minimumReleaseAgeStrict: true
+trustPolicy: no-downgrade
+trustLockfile: false
+blockExoticSubdeps: true
+strictDepBuilds: true
+allowBuilds: {}
+configDependencies:
+  '@gunesis-game/pnpm-plugin-cf-infra': 0.7.2
