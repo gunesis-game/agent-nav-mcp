@@ -1,13 +1,13 @@
 # Efficiency test plan
 
-Tests how much context and money the MCP costs an AI agent, and whether the tools behave. Each cycle runs the same tests through a real AI client, and adds one column to the [results](#results). Never change the column of an earlier cycle.
+Tests how much context and money the MCP costs an AI agent, and whether the tools behave. Each cycle runs the same tests through a real AI client, and adds one column to the [results](#results). Never change the column of an earlier cycle. If the last column has cells that say "Not run yet", finish that cycle first: run only those tests, and replace those cells.
 
 Work that follows from a result goes in a GitHub issue, not in this file.
 
 ## Before a cycle
 
-1. Start a new session, so that the client loads the current tool definitions. Check that `index` has the parameters `id` and `size`.
-2. Note the date, the version and commit that are published, the model and the client.
+1. Get the current tool definitions. After a version that changes the tools, the operator refreshes the tools of the MCP in the connector settings of Claude, or disconnects and connects it again, and then starts a new session. A new session alone was not enough in cycle 2. Check that the session has all seven tools (`index`, `navigate`, `extend`, `edit`, `write`, `move`, `delete`), and that `index` has the parameters `id` and `size`. If not, stop and tell the operator.
+2. Note the date, the version and commit that are deployed (publishing a version does not deploy it), the model and the client.
 3. Settle the [test data](#test-data). Do not test or measure anything before that is done.
 
 ## How to measure
@@ -34,17 +34,18 @@ The MCP keeps its tree between cycles, so first see what is there, and then deci
    | Choice | When |
    |---|---|
    | Use as is | It has the nodes that the tests name, and nothing in it changes what you want to measure. This is the first choice, because the results are then the easiest to compare. |
-   | Extend | It is right, but a test needs more: a larger tree, a deeper one, or a subject that is missing. Add nodes that truly belong there, and no filler. |
+   | Extend | The tree is empty, or it is right but a test needs more: a larger tree, a deeper one, or a subject that is missing. Add nodes that truly belong there, and no filler. |
    | Delete | It is wrong, is left over from an earlier test, or gets in the way of a measurement, such as UUIDs when you measure short ids. Delete only test data, from the leaves up. Ask the operator first about any node that is not in the reference tree, because deleting is for good. |
 
 3. **Prepare.** Make the changes. After deleting a node that a test names, add it again with the same prose and markdown, which you read with `navigate` before deleting it.
+   If the tree is empty, tell the operator, because it may mean that data was lost. Then add the reference tree again, with the same prose and markdown. They are in the calls of `extend` in the transcript of the session that added them last, which was cycle 2.
 4. **Record.** Call `index` again. Write the choice, the reason and the number of nodes in the [results](#cycles), and update the reference tree. This is the tree that the cycle measures.
 
-Making the test data ready is not part of any measurement. Nodes that a test adds, such as those of C6, come after this and stay in the tree, unless the test deletes them. Add them to the reference tree at the end of the cycle.
+Making the test data ready is not part of any measurement. Nodes that a test adds, such as those of C6, come after this and stay in the tree, unless the test deletes them. Add them to the reference tree at the end of the cycle. Put back any prose or text that a test changes, such as in B10 and C7, so that the next cycle starts with the same documents.
 
 ### Reference tree
 
-The tree after cycle 1, with 11 nodes:
+The tree after cycle 2, with 11 nodes:
 
 ```
 Photosynthesis (root)
@@ -111,7 +112,7 @@ An extra request also reads the whole conversation again. Count requests per loo
 
 ### Finding the right node
 
-Cost means little if the AI picks the wrong node. Ask each question in a new session that has the MCP but has not seen the tree. Tell it to answer from the tree only.
+Cost means little if the AI picks the wrong node. Ask each question in a new session, or a new subagent without the conversation, that has the MCP but has not seen the tree. This costs extra usage, so ask the operator first. Tell it to answer from the tree only.
 
 | Id | Question | Node with the answer |
 |---|---|---|
@@ -128,37 +129,39 @@ Measure for each question: right node or not, the number of `index` and `navigat
 
 ### Cycles
 
-| | Cycle 1 |
-|---|---|
-| Date | 2026-12-14 |
-| Published | 0.6.0 (8ef3f64) |
-| Model | Claude Opus 5.5 |
-| Client | Claude Code, in the desktop app |
-| Test data | Extended: the 8 nodes that were there, and 3 more for the tests of `extend` and `move` |
-| Nodes | 8 at the start, 11 at the end, all with a UUID |
+| | Cycle 1 | Cycle 2 |
+|---|---|---|
+| Date | 2026-12-14 | 2026-12-14 |
+| Deployed | 0.6.0 (8ef3f64) | 0.7.0 (511b7f2) |
+| Model | Claude Opus 5.5 | Claude Opus 5.5 |
+| Client | Claude Code, in the desktop app | Claude Code, in the desktop app |
+| Test data | Extended: the 8 nodes that were there, and 3 more for the tests of `extend` and `move` | Extended: the tree was empty, so the reference tree was added again with the same prose and markdown |
+| Nodes | 8 at the start, 11 at the end, all with a UUID | 0 at the start, 11 at the end, all with a short id |
 
 ### Cost in tokens
 
 Lower is better.
 
-| Id | Metric | Cycle 1 |
-|---|---|---|
-| C1 | All tool definitions † | 1,259 |
-| C2 | `index`, 11 nodes † | 890 |
-| C2 | `index`, per node | 81 |
-| C3 | `navigate` to Photosynthesis | 806 |
-| C4 | `navigate` to Limiting factors | Not run alone |
-| C5 | Overhead of `navigate` | 30% (see note 1) |
-| C6 | Response of `extend` | 190 (average of 2 in one request) |
-| C7 | Output for a three-line edit | 598 (see note 2) |
-| C7 | Response to the edit | 219 |
-| C8 | Response of `move` | 191 |
-| C9 | One id (UUID) † | 27, with its line break |
-| C10 | Markdown of the 8 original documents † | 2,800 |
-| C10 | Per document | 350 |
+| Id | Metric | Cycle 1 | Cycle 2 |
+|---|---|---|---|
+| C1 | All tool definitions † | 1,259 | 1,532 |
+| C2 | `index`, 11 nodes † | 890 | 618 |
+| C2 | `index`, per node | 81 | 56 |
+| C3 | `navigate` to Photosynthesis | 806 | 666 |
+| C4 | `navigate` to Limiting factors | Not run alone | 290 |
+| C5 | Overhead of `navigate` | 30% (see note 1) | 0% (290 against 289) |
+| C6 | Response of `extend` | 190 (average of 2 in one request) | 8 |
+| C7 | Output for a three-line edit | 598 (see note 2) | 263 (note 4) |
+| C7 | Response to the edit | 219 | 8 |
+| C8 | Response of `move` | 191 | 8 |
+| C9 | One id † | 27 (UUID), with its line break | 6 (short id), with its line break |
+| C10 | Markdown of the 8 original documents † | 2,800 | Not run: the same documents |
+| C10 | Per document | 350 | 350, from cycle 1 |
 
 1. Measured on Photorespiration before C7 made it longer: 501 tokens with `navigate`, 351 as markdown. That document cannot be compared any more, so use Limiting factors from now on.
 2. The whole request, with 46 tokens of thinking and a sentence of text. The call itself is about 500 (estimate).
+3. The client first had the tool definitions of 0.6.0, without `edit`, `delete`, and the new parameters of `index` and `write`, also in a session that started after the deployment. C1 was therefore measured with the definitions from the code of 0.7.0, and C7, B2 and B10–B13 were run in a later session that had the new definitions.
+4. The whole request, with a short sentence of text. Three lines were added to Photorespiration, and removed again afterwards. They are not the same lines as in cycle 1.
 
 Formats that the server did not have in cycle 1, to compare a change with:
 
@@ -171,30 +174,37 @@ Formats that the server did not have in cycle 1, to compare a change with:
 
 Higher is better. Only the row with 8 documents is based on documents that exist; the others are projections with documents of the same size. The lower value has a second `index`.
 
-| Documents | Cycle 1 |
-|---|---|
-| 8 | 14% |
-| 50 | 67% |
-| 200 | 86–92% |
-| 500 | 94–97% |
+| Documents | Cycle 1 | Cycle 2 |
+|---|---|---|
+| 8 | 14% | 11% |
+| 50 | 67% | 72% |
+| 200 | 86–92% | 89–93% |
+| 500 | 94–97% | 96–97% |
 
 ### Behaviour
 
-| Id | Cycle 1 |
-|---|---|
-| B1 | Pass |
-| B2 | Not tested: the session had the old definition of `index`, so the client sent `size` as text, which the server refused |
-| B3 | Pass |
-| B4 | Pass |
-| B5 | Pass |
-| B6 | Pass |
-| B7 | Pass |
-| B8 | Pass |
-| B9 | Pass |
-| B10–B13 | Not possible yet |
+| Id | Cycle 1 | Cycle 2 |
+|---|---|---|
+| B1 | Pass | Pass |
+| B2 | Not tested: the session had the old definition of `index`, so the client sent `size` as text, which the server refused | Pass (note 3) |
+| B3 | Pass | Pass |
+| B4 | Pass | Pass |
+| B5 | Pass | Pass |
+| B6 | Pass | Pass |
+| B7 | Pass | Pass |
+| B8 | Pass | Pass |
+| B9 | Pass | Pass |
+| B10–B13 | Not possible yet | Pass (note 3) |
 
 ### Finding the right node
 
-| Id | Cycle 1 |
-|---|---|
-| F1–F6 | Not run |
+| Id | Cycle 1 | Cycle 2 |
+|---|---|---|
+| F1 | Not run | Right node, 1 + 1 calls, 922 tokens |
+| F2 | Not run | Right node, 1 + 1 calls, 1,050 tokens |
+| F3 | Not run | Right node, 1 + 1 calls, 856 tokens |
+| F4 | Not run | Right node, 1 + 1 calls, 818 tokens |
+| F5 | Not run | Right node, 1 + 1 calls, 914 tokens |
+| F6 | Not run | Said that the tree does not cover it, 1 + 0 calls, 624 tokens |
+
+Calls are `index` + `navigate`, and the tokens are those of their results together. In cycle 2 each question went to a new subagent of the same model, which was told to use only these two tools, one call per request.
