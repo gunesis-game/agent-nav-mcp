@@ -71,6 +71,11 @@ for (const [way, fetch] of [['over HTTP', overHttp], ['over the channel', overCh
         assert.equal(server?.name, manifest.name);
         assert.equal(server?.version, manifest.version);
         assert.equal(client.getNegotiatedProtocolVersion() === '2026-07-28', mode !== 'legacy');
+        const { tools } = await client.listTools();
+        assert.deepEqual(tools.map((tool) => tool.name), ['index', 'navigate']);
+        const index = await client.callTool({ name: 'index' });
+        const id = /^id: (.+)$/m.exec(index.content[0]?.type === 'text' ? index.content[0].text : '')?.[1];
+        assert.notEqual((await client.callTool({ name: 'navigate', arguments: { id } })).isError, true);
       } finally {
         await client.close();
       }
@@ -78,16 +83,16 @@ for (const [way, fetch] of [['over HTTP', overHttp], ['over the channel', overCh
   }
 }
 
-for (const [method, params] of [
-  ['tools/call', { name: 'zoek één', arguments: {} }],
-  ['prompts/get', { name: 'a prompt' }],
-  ['resources/read', { uri: 'file:///a' }],
+for (const [method, params, code] of [
+  ['tools/call', { name: 'zoek één', arguments: {} }, -32602],
+  ['prompts/get', { name: 'a prompt' }, -32601],
+  ['resources/read', { uri: 'file:///a' }, -32601],
 ] as const) {
   test(`a message with ${method} gets past the check of the headers`, async () => {
     const response = await send(message(method, params));
 
-    // There is nothing to call yet, so the method is unknown. A missing or wrong header gives -32020.
-    assert.equal((await response.json()).error.code, -32601);
+    // There is no such tool, and there are no prompts or resources. A missing or wrong header gives -32020.
+    assert.equal((await response.json()).error.code, code);
   });
 }
 
