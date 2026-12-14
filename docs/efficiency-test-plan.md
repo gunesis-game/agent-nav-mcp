@@ -29,7 +29,7 @@ Mark a value that is not measured as *estimate* or *projection*. Write "not run"
 
 The MCP keeps its tree between cycles, so first see what is there, and then decide what to do with it.
 
-1. **Look.** Call `index`, and again for every node that says there are more below it, until you have seen all nodes. Compare them with the [reference tree](#reference-tree). Note the number of nodes, and how many have a UUID as id: those are from before version 0.7.0, and cost more than short ids.
+1. **Look.** Call `index`, and again for every node that says there are more below it, until you have seen all nodes. Compare them, and the documents that `navigate` gives, with the [reference tree](#reference-tree). Note the number of nodes, and how many have a UUID as id: those are from before version 0.7.0, and cost more than short ids.
 2. **Decide**, for the tree as a whole or for a part of it:
 
    | Choice | When |
@@ -39,14 +39,14 @@ The MCP keeps its tree between cycles, so first see what is there, and then deci
    | Delete | It is wrong, is left over from an earlier test, or gets in the way of a measurement, such as UUIDs when you measure short ids. Delete only test data, from the leaves up. Ask the operator first about any node that is not in the reference tree, because deleting is for good. |
 
 3. **Prepare.** Make the changes. After deleting a node that a test names, add it again with the same prose and markdown, which you read with `navigate` before deleting it.
-   If the tree is empty, tell the operator, because it may mean that data was lost. Then add the reference tree again, with the same prose and markdown. They are in the calls of `extend` in the transcript of the session that added them last; the [results](efficiency-test-results.md#cycles) say which cycle that was, and what [changed](efficiency-test-results.md#changes-between-cycles) in them since.
+   If the tree is empty, tell the operator, because it may mean that data was lost. Then add the [reference tree](#reference-tree) again, with exactly the prose and markdown in its file, from the first node to the last. The new nodes get other ids, so use those for the parents, and put them in the file.
 4. **Record.** Call `index` again. Write the choice, the reason and the number of nodes in the [results](efficiency-test-results.md#cycles), and update the reference tree. This is the tree that the cycle measures.
 
 Making the test data ready is not part of any measurement. Nodes that a test adds, such as those of C6, come after this and stay in the tree, unless the test deletes them. Add them to the reference tree at the end of the cycle. Put back any prose or text that a test changes, such as in B10 and C7, so that the next cycle starts with the same documents.
 
 ### Reference tree
 
-The tree has 11 nodes:
+The prose and document of each node are in [efficiency-reference-tree.json](efficiency-reference-tree.json), with its id and that of its parent. Every parent comes before its children. Change that file and the outline below together. The tree has 11 nodes:
 
 ```
 Photosynthesis (root)

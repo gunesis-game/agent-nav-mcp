@@ -1,0 +1,67 @@
+[
+  {
+    "id": "ngmli",
+    "prose": "Photosynthesis: how plants, algae and cyanobacteria use light to turn carbon dioxide and water into sugar and oxygen. Covers the overall process, where it happens, its two stages and what limits it.",
+    "markdown": "# Photosynthesis\n\nPhotosynthesis stores the energy of light in the chemical bonds of sugar. Plants, algae and cyanobacteria do it, and nearly all food chains depend on it.\n\n## Overall equation\n\n```\n6 CO₂ + 6 H₂O + light → C₆H₁₂O₆ + 6 O₂\n```\n\nThis is a summary. The oxygen comes from **water**, not from carbon dioxide, and the direct product is a three-carbon sugar rather than glucose.\n\n## The two stages\n\n| Stage | Where | Uses | Makes |\n|---|---|---|---|\n| Light-dependent reactions | Thylakoid membrane | Light, H₂O, ADP, NADP⁺ | O₂, ATP, NADPH |\n| Calvin cycle | Stroma | CO₂, ATP, NADPH | Sugar (G3P), ADP, NADP⁺ |\n\nThe stages depend on each other: the first charges the carriers ATP and NADPH, and the second spends them and hands them back.\n"
+  },
+  {
+    "id": "n4ol1",
+    "parent": "ngmli",
+    "prose": "The chloroplast: the structure in plant and algal cells where photosynthesis happens, with its membranes, thylakoids, stroma and pigments.",
+    "markdown": "# The chloroplast\n\nThe chloroplast is the organelle in which plants and algae carry out photosynthesis. Cyanobacteria have none: they have thylakoids directly in the cell.\n\n## Structure\n\n1. **Outer and inner membrane**: form the envelope and control what goes in and out\n2. **Stroma**: the fluid inside, with the enzymes of the Calvin cycle, DNA and ribosomes\n3. **Thylakoids**: flattened sacs whose membrane holds the photosystems\n4. **Grana**: stacks of thylakoids\n5. **Lumen**: the space inside a thylakoid, where protons build up\n\n## Pigments\n\n| Pigment | Absorbs mostly | Looks |\n|---|---|---|\n| Chlorophyll a | Violet-blue and red | Blue-green |\n| Chlorophyll b | Blue and orange-red | Yellow-green |\n| Carotenoids | Blue and blue-green | Yellow to orange |\n\nLeaves look green because chlorophyll absorbs green light less well than blue and red, so more of it is reflected.\n\n## Origin\n\nChloroplasts descend from cyanobacteria that an ancestral cell took in. Their own circular DNA and their double membrane are evidence for this **endosymbiosis**.\n"
+  },
+  {
+    "id": "n9jp2",
+    "parent": "n4ol1",
+    "prose": "Chlorophyll: the structure of the main pigment of the chloroplast, and how chlorophyll a and b differ.",
+    "markdown": "# Chlorophyll\n\nChlorophyll is the pigment that absorbs most of the light for photosynthesis. It sits in the thylakoid membrane, bound to proteins.\n\n## Structure\n\n- A **porphyrin-like ring** with a magnesium ion in the middle absorbs the light.\n- A long **phytol tail** anchors the molecule among the lipids and proteins of the membrane.\n\n## Chlorophyll a and b\n\n| | Chlorophyll a | Chlorophyll b |\n|---|---|---|\n| Side group on the ring | Methyl (–CH₃) | Formyl (–CHO) |\n| Role | Antenna and reaction centre | Antenna only |\n"
+  },
+  {
+    "id": "nu2z2",
+    "parent": "ngmli",
+    "prose": "The light-dependent reactions: the first stage of photosynthesis, which uses light to split water and make oxygen, ATP and NADPH.",
+    "markdown": "# The light-dependent reactions\n\nThe first stage of photosynthesis. It takes place in the **thylakoid membrane** and needs light directly.\n\n## The path of an electron\n\n1. Light excites an electron in **photosystem II** (P680).\n2. The electron is replaced by one from water, which releases oxygen.\n3. It passes along plastoquinone, the **cytochrome b6f** complex and plastocyanin, while protons are pumped into the lumen.\n4. Light excites it again in **photosystem I** (P700).\n5. Ferredoxin passes it on, and NADP⁺ is reduced to **NADPH**.\n\n```\nH₂O → PSII → PQ → cyt b6f → PC → PSI → Fd → NADPH\n```\n\n## Cyclic flow\n\nElectrons from photosystem I can also return to cytochrome b6f. That makes extra ATP, but no NADPH and no oxygen. It helps to cover the Calvin cycle, which needs more ATP than NADPH.\n"
+  },
+  {
+    "id": "n2et1",
+    "parent": "nu2z2",
+    "prose": "Splitting water (photolysis) at photosystem II: where the oxygen of photosynthesis comes from.",
+    "markdown": "# Splitting water\n\nPhotosystem II replaces the electrons it loses with electrons from water. This is the source of nearly all oxygen in the air.\n\n```\n2 H₂O → O₂ + 4 H⁺ + 4 e⁻\n```\n\n## How it works\n\n- The **oxygen-evolving complex** does it, a cluster of four manganese atoms and one calcium atom (Mn₄CaO₅).\n- Each photon takes one electron away. The cluster moves through the states S₀ to S₄, and releases one O₂ after **four** steps. This is the *Kok cycle*.\n- The protons stay in the lumen and add to the gradient that ATP synthase uses.\n\n## How we know\n\nIn 1941, Ruben and Kamen gave algae water with the heavy isotope ¹⁸O. The oxygen that came out carried the isotope of the water, not that of the carbon dioxide.\n"
+  },
+  {
+    "id": "nb54b",
+    "parent": "nu2z2",
+    "prose": "ATP synthase in the thylakoid membrane: how the proton gradient of the light-dependent reactions is turned into ATP (photophosphorylation).",
+    "markdown": "# ATP synthase\n\nATP synthase is a rotating enzyme in the thylakoid membrane. It makes ATP from the flow of protons, which is called **photophosphorylation**.\n\n## Steps\n\n1. Water splitting and electron transport fill the lumen with protons.\n2. The lumen becomes about 1000 times as acidic as the stroma (roughly pH 5 against pH 8).\n3. Protons flow back to the stroma through the **CF₀** part, which turns.\n4. The rotation changes the shape of the **CF₁** part, which joins ADP and phosphate.\n\n```\nADP + Pᵢ → ATP + H₂O\n```\n\nEach full turn makes three ATP.\n\n## Evidence\n\nIn 1966, Jagendorf and Uribe made chloroplasts produce ATP **in the dark**, only by giving them an artificial pH difference. It supported the chemiosmotic theory of Peter Mitchell.\n"
+  },
+  {
+    "id": "nzuex",
+    "parent": "ngmli",
+    "prose": "The Calvin cycle: the second stage of photosynthesis, which uses ATP and NADPH to fix carbon dioxide into sugar.",
+    "markdown": "# The Calvin cycle\n\nThe second stage of photosynthesis. It takes place in the **stroma**. It does not use light directly, but it depends on the ATP and NADPH that light makes, and several of its enzymes are only active in the light.\n\n## Three phases\n\n1. **Fixation**: the enzyme rubisco joins CO₂ to the five-carbon RuBP, which gives two molecules of 3-PGA.\n2. **Reduction**: ATP and NADPH turn 3-PGA into **G3P**, a three-carbon sugar.\n3. **Regeneration**: most of the G3P is used to make RuBP again, which costs more ATP.\n\n## What it costs\n\nFor one G3P that leaves the cycle:\n\n| In | Amount |\n|---|---|\n| CO₂ | 3 |\n| ATP | 9 |\n| NADPH | 6 |\n\nThe cell builds glucose, sucrose, starch and cellulose from G3P.\n"
+  },
+  {
+    "id": "nqlgc",
+    "parent": "nzuex",
+    "prose": "Photorespiration: what happens when rubisco in the Calvin cycle takes oxygen instead of carbon dioxide, and how C4 and CAM plants avoid it.",
+    "markdown": "# Photorespiration\n\nRubisco can also join **oxygen** to RuBP. That gives one 3-PGA and one 2-phosphoglycolate, which the plant can only recycle at a cost of energy and with a loss of CO₂.\n\nIt gets worse when it is hot and dry: the stomata close, CO₂ runs low, and rubisco tells the two gases apart less well.\n\n## How plants avoid it\n\n| Type | Solution | Examples |\n|---|---|---|\n| C3 | None | Wheat, rice, most trees |\n| C4 | Concentrates CO₂ in **other cells** (bundle sheath) | Maize, sugar cane |\n| CAM | Takes up CO₂ at **another time** (at night) | Cacti, pineapple |\n\nBoth solutions first fix CO₂ with **PEP carboxylase**, which does not react with oxygen. They cost extra ATP, so in a cool and wet climate C3 plants often do better.\n"
+  },
+  {
+    "id": "nrbx8",
+    "parent": "nqlgc",
+    "prose": "The C4 pathway: how maize, sugar cane and similar plants concentrate carbon dioxide around rubisco in bundle sheath cells, and what that costs.",
+    "markdown": "# The C4 pathway\n\nC4 plants keep photorespiration low by concentrating CO₂ around rubisco. Two kinds of cells share the work, an arrangement called **Kranz anatomy**.\n\n## Steps\n\n1. In **mesophyll cells**, PEP carboxylase joins bicarbonate to PEP, which gives the four-carbon oxaloacetate.\n2. It becomes malate or aspartate and moves to the **bundle sheath cells**.\n3. There it releases CO₂, which rubisco fixes in the normal Calvin cycle.\n4. The three-carbon rest returns to the mesophyll and becomes PEP again.\n\n## What it costs\n\nMaking PEP again costs about **two extra ATP** for each CO₂. That pays off where it is hot, bright or dry.\n"
+  },
+  {
+    "id": "nju57",
+    "parent": "nqlgc",
+    "prose": "CAM photosynthesis: how cacti, pineapple and other plants of dry places take up carbon dioxide at night and fix it by day.",
+    "markdown": "# CAM photosynthesis\n\nCAM plants separate the uptake of CO₂ and the Calvin cycle in **time**, within the same cell.\n\n| | Night | Day |\n|---|---|---|\n| Stomata | Open | Mostly closed |\n| CO₂ | Fixed by PEP carboxylase | Released from malate and fixed by rubisco |\n| Vacuole | Fills with malic acid | Empties |\n\nOpening the stomata in the cool night loses far less water. The price is slow growth, because the vacuole limits how much CO₂ a plant can store.\n"
+  },
+  {
+    "id": "nkpaw",
+    "parent": "ngmli",
+    "prose": "Limiting factors of photosynthesis: how light intensity, carbon dioxide, temperature and water decide its rate.",
+    "markdown": "# Limiting factors\n\nThe rate of photosynthesis is set by whichever factor is in shortest supply. More of any other factor then makes little difference.\n\n| Factor | Effect |\n|---|---|\n| Light intensity | The rate rises with light until it levels off at the **saturation point** |\n| Carbon dioxide | More CO₂ speeds up fixation, until something else limits it |\n| Temperature | Enzymes work faster when warmer, up to an optimum, and then lose their shape |\n| Water | In a drought the stomata close, which keeps CO₂ out |\n\n## Compensation point\n\n> At the light compensation point, photosynthesis takes up as much CO₂ as respiration gives off, so the net exchange is zero.\n\n## In practice\n\nGrowers raise the light, the temperature and the CO₂ of a greenhouse **together**, because raising only one soon stops helping.\n"
+  }
+]

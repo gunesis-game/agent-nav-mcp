@@ -24,7 +24,6 @@ After cycle 3, on 2026-12-14 with 0.8.0, the lists of children written by hand w
 | C13 | Lists of children written by hand † | 245, in 4 documents | 0 |
 
 - C3 cannot be compared with cycles 1 to 3 any more: compare it with 564. Measure C10 again in the next cycle, because the documents are shorter.
-- To add the reference tree again, use the documents from cycle 2 without these lists, which are the last section of each of the four documents ("Where to go from here" or "Going deeper").
 
 ## Cost in tokens
 
