@@ -14,6 +14,17 @@ test('keeps the nodes in the given order, and finds them by id', () => {
   assert.throws(() => tree.get('d'), Refusal);
 });
 
+test('views the nodes nearest to a node level by level, and counts what is hidden below each', () => {
+  const tree = new Tree([node('a', 'b', 'c'), node('b', 'd', 'e'), node('c', 'f'), node('d'), node('e'), node('f', 'g'), node('g')]);
+  const view = (id: string, hidden: number, ...children: object[]) => ({ node: tree.get(id), children, hidden });
+
+  assert.deepEqual(tree.view(undefined, 1), view('a', 6));
+  assert.deepEqual(tree.view(undefined, 2), view('a', 3, view('b', 2)));
+  assert.deepEqual(tree.view(undefined, 4), view('a', 0, view('b', 1, view('d', 0)), view('c', 2)));
+  assert.deepEqual(tree.view('c', 50), view('c', 0, view('f', 0, view('g', 0))));
+  assert.throws(() => tree.view('x', 50), Refusal);
+});
+
 test('extends from nothing, always with a leaf after the other children of its parent', () => {
   const root = new Tree([]).extend(node('a'), undefined);
   const tree = root.extend(node('b'), 'a').extend(node('c'), 'a').extend(node('d'), 'b');

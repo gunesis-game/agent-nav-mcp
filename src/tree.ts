@@ -1,5 +1,6 @@
 import { Refusal } from './refusal.ts';
 import type { TreeNode } from './tree-node.ts';
+import type { TreeView } from './tree-view.ts';
 
 /** A hierarchy of nodes with one root, where every other node has exactly one parent, or no nodes yet. Refuses anything else. */
 export class Tree {
@@ -20,6 +21,19 @@ export class Tree {
     const node = this.#nodes.get(id);
     if (node === undefined) throw new Refusal(`There is no node with the id ${id}. Call index for the ids that exist.`);
     return node;
+  }
+
+  /** Returns the nodes nearest to a node, or to the root without an id: level by level, up to a size that counts the node itself. */
+  view(id: string | undefined, size: number): TreeView {
+    const start = id === undefined ? this.#findRoot() : this.get(id);
+    const shown = new Set([start]);
+    // A set also gives the nodes that are added on the way, so this goes down one level after the other.
+    for (const node of shown) {
+      for (const child of this.#children(node)) {
+        if (shown.size < size) shown.add(child);
+      }
+    }
+    return this.#viewOf(start, shown);
   }
 
   /** Returns a tree with one more leaf, after the other children of its parent. Only the first node has no parent. */
@@ -43,6 +57,15 @@ export class Tree {
       const others = node.node['leads-to'].filter((child) => child !== id);
       return this.#leadingTo(node, node === parent ? [...others, id] : others);
     }));
+  }
+
+  #viewOf(node: TreeNode, shown: ReadonlySet<TreeNode>): TreeView {
+    const children = this.#children(node);
+    return {
+      node,
+      children: children.filter((child) => shown.has(child)).map((child) => this.#viewOf(child, shown)),
+      hidden: children.filter((child) => !shown.has(child)).flatMap((child) => this.#below(child)).length,
+    };
   }
 
   #leadingTo(node: TreeNode, children: readonly string[]): TreeNode {

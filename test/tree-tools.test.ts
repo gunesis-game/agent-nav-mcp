@@ -56,13 +56,36 @@ test('index says how to start when the tree is empty', async (t) => {
   assert.match((await call('index')).text, /^The tree is empty\. Call extend without a parent/);
 });
 
-test('index gives the prose and the id of every node in a flat list, and nothing else', async (t) => {
+test('index gives the prose and the id of every node, below its parent, and nothing else', async (t) => {
   const { call, extend } = await start(t);
   const root = await extend('everything');
   const animals = await extend('what moves', root);
   const cat = await extend('what purrs', animals);
 
-  assert.equal((await call('index')).text, `everything\nid: ${root}\n\nwhat moves\nid: ${animals}\n\nwhat purrs\nid: ${cat}`);
+  assert.equal((await call('index')).text, `everything\nid: ${root}\n\n  what moves\n  id: ${animals}\n\n    what purrs\n    id: ${cat}`);
+});
+
+test('index shows no more nodes than the size, says where there are more, and starts from any node', async (t) => {
+  const { call, extend } = await start(t);
+  const root = await extend('everything');
+  const animals = await extend('what moves', root);
+  const cat = await extend('what purrs', animals);
+  const plants = await extend('what grows', root);
+
+  assert.equal((await call('index', { size: 1 })).text, `everything\nid: ${root}\nnot shown below this: 3`);
+  assert.equal((await call('index', { size: 3 })).text,
+    `everything\nid: ${root}\n\n  what moves\n  id: ${animals}\n  not shown below this: 1\n\n  what grows\n  id: ${plants}`);
+  assert.equal((await call('index', { id: animals })).text, `what moves\nid: ${animals}\n\n  what purrs\n  id: ${cat}`);
+});
+
+test('index shows 50 nodes when there is no size', async (t) => {
+  const { call, extend } = await start(t);
+  const root = await extend('everything');
+  for (let index = 0; index < 51; index++) await extend(`subject ${index}`, root);
+
+  const { text } = await call('index');
+  assert.equal(text.match(/^ *id: /gm)?.length, 50);
+  assert.match(text, /^not shown below this: 2$/m);
 });
 
 test('navigate gives only the node with the id, with a relative path and its markdown, also after a restart', async (t) => {
@@ -128,6 +151,9 @@ test('refuses what does not fit in the tree, and changes nothing', async (t) => 
   const before = await readdir(path);
 
   for (const [name, args] of [
+    ['index', { id: 'dog' }],
+    ['index', { size: 0 }],
+    ['index', { size: 1.5 }],
     ['navigate', {}],
     ['navigate', { id: 'dog' }],
     ['navigate', { id: '../tree' }],

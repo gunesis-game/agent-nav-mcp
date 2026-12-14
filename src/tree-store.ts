@@ -3,6 +3,7 @@ import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { TreeFolder } from './tree-folder.ts';
 import type { TreeNode } from './tree-node.ts';
+import type { TreeView } from './tree-view.ts';
 import { Tree } from './tree.ts';
 
 /**
@@ -17,8 +18,12 @@ export class TreeStore {
     this.#folder = folder;
   }
 
-  nodes(): Promise<TreeNode[]> {
-    return this.#inTurn(async () => (await this.#readTree()).nodes);
+  /** Returns the nodes nearest to a node, or to the root without an id. There is nothing to view in an empty tree. */
+  view(id: string | undefined, size: number): Promise<TreeView | undefined> {
+    return this.#inTurn(async () => {
+      const tree = await this.#readTree();
+      return tree.nodes.length === 0 ? undefined : tree.view(id, size);
+    });
   }
 
   /** Returns a node with the markdown of its document. */

@@ -2,10 +2,12 @@ import { fromJsonSchema, type CallToolResult, type McpServer } from '@modelconte
 import type { Logger } from '../config/logger.ts';
 import { Refusal } from './refusal.ts';
 import type { TreeStore } from './tree-store.ts';
+import type { TreeView } from './tree-view.ts';
 
 /**
- * The tools with which an AI uses the tree. To find something: a flat index for a start, and then the tree from there
- * down. To maintain it: a new node, and other markdown or another parent for one that exists.
+ * The tools with which an AI uses the tree. To find something: an index of the nodes nearest to the root or to another
+ * node, and each node with its document. To maintain it: a new node, and other markdown or another parent for one that
+ * exists.
  */
 export class TreeTools {
   readonly #store: TreeStore;
@@ -15,13 +17,25 @@ export class TreeTools {
   }
 
   register(server: McpServer, logger: Logger): void {
+    const defaultSize = 50;
     const reads = { readOnlyHint: true, openWorldHint: false };
     server.registerTool('index', {
       title: 'Index',
-      description: 'Summarizes the full tree as a flat list, with the prose and the id of every node. Call this first, '
-        + 'judge by the prose which node matches best, and pass its id to navigate.',
+      description: 'Summarizes the tree, with the prose and the id of each node, and every child indented below its '
+        + 'parent. Call this first. It shows the nodes nearest to the root, level by level, up to a size, and says '
+        + 'below which nodes there are more that it does not show. Judge by the prose which node matches best, and pass '
+        + 'its id to navigate. If what you look for can be among the nodes not shown, call this again with the id of '
+        + 'the node that they are below, or with a larger size if you started there already.',
+      inputSchema: fromJsonSchema<{ id?: string; size?: number }>({
+        type: 'object',
+        properties: {
+          id: { type: 'string', description: 'The id of the node to start from. Leave it out to start from the root.' },
+          size: { type: 'integer', minimum: 1, default: defaultSize, description: 'The most nodes to show, with the one to start from.' },
+        },
+        additionalProperties: false,
+      }),
       annotations: reads,
-    }, () => this.#answer(logger, () => this.#index()));
+    }, ({ id, size = defaultSize }) => this.#answer(logger, () => this.#index(id, size)));
     server.registerTool('navigate', {
       title: 'Navigate',
       description: 'Returns one node of the structured tree, as JSON: its prose, its id, the filepath of its document, the '
@@ -41,9 +55,9 @@ export class TreeTools {
       description: 'Adds a node with a markdown document to the tree, below its parent, and returns it without the '
         + 'markdown. The tree is only useful if every child truly belongs to its parent: its subject is a part, a kind '
         + 'or a detail of what the parent covers, and not just something similar or mentioned there. That is for you to '
-        + 'judge. Call index first, and use write instead if a node covers the subject already. Then go down with '
-        + 'navigate to the most specific node that the subject belongs to, and read it before you choose it as the '
-        + 'parent. If no node fits better than the root, the root is the parent.',
+        + 'judge. Call index first, also for the nodes not shown where the subject can be, and use write instead if a '
+        + 'node covers it already. Then go down with navigate to the most specific node that the subject belongs to, '
+        + 'and read it before you choose it as the parent. If no node fits better than the root, the root is the parent.',
       inputSchema: fromJsonSchema<{ parent?: string; prose: string; markdown: string }>({
         type: 'object',
         properties: {
@@ -90,10 +104,14 @@ export class TreeTools {
     }, ({ id, parent }) => this.#answer(logger, async () => this.#json(await this.#store.move(id, parent))));
   }
 
-  async #index(): Promise<string> {
-    const nodes = await this.#store.nodes();
-    if (nodes.length === 0) return 'The tree is empty. Call extend without a parent to add its first node.';
-    return nodes.map(({ prose, node }) => `${prose}\nid: ${node.id}`).join('\n\n');
+  async #index(id: string | undefined, size: number): Promise<string> {
+    const view = await this.#store.view(id, size);
+    return view === undefined ? 'The tree is empty. Call extend without a parent to add its first node.' : this.#outline(view);
+  }
+
+  #outline({ node: { prose, node }, children, hidden }: TreeView): string {
+    const own = `${prose}\nid: ${node.id}${hidden === 0 ? '' : `\nnot shown below this: ${hidden}`}`;
+    return [own, ...children.map((child) => this.#outline(child).replace(/^(?=.)/gm, '  '))].join('\n\n');
   }
 
   #json(value: object): string {
