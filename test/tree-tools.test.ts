@@ -68,17 +68,29 @@ test('index gives the prose and the id of every node, below its parent, and noth
   assert.equal((await call('index')).text, `[${root}] everything\n  [${animals}] what moves\n    [${cat}] what purrs`);
 });
 
-test('index shows no more nodes than the size, says where there are more, and starts from any node', async (t) => {
+test('index shows no more nodes than the size, says where there are more or that it shows all, and starts from any node', async (t) => {
   const { call, extend } = await start(t);
   const root = await extend('everything');
   const animals = await extend('what moves', root);
   const cat = await extend('what purrs', animals);
   const plants = await extend('what grows', root);
 
-  assert.equal((await call('index', { size: 1 })).text, `[${root}] everything (not shown below this: 3)`);
-  assert.equal((await call('index', { size: 3 })).text,
-    `[${root}] everything\n  [${animals}] what moves (not shown below this: 1)\n  [${plants}] what grows`);
-  assert.equal((await call('index', { id: animals })).text, `[${animals}] what moves\n  [${cat}] what purrs`);
+  assert.deepEqual(await call('index', { size: 1 }), { text: `[${root}] everything (not shown below this: 3)`, around: undefined, isError: false });
+  assert.deepEqual(await call('index', { size: 3 }), {
+    text: `[${root}] everything\n  [${animals}] what moves (not shown below this: 1)\n  [${plants}] what grows`,
+    around: undefined,
+    isError: false,
+  });
+  assert.deepEqual(await call('index', { size: 4 }), {
+    text: `[${root}] everything\n  [${animals}] what moves\n    [${cat}] what purrs\n  [${plants}] what grows`,
+    around: `Every node below [${root}] is shown.`,
+    isError: false,
+  });
+  assert.deepEqual(await call('index', { id: animals }), {
+    text: `[${animals}] what moves\n  [${cat}] what purrs`,
+    around: `Every node below [${animals}] is shown.`,
+    isError: false,
+  });
 });
 
 test('index shows 50 nodes when there is no size', async (t) => {
@@ -91,7 +103,7 @@ test('index shows 50 nodes when there is no size', async (t) => {
   assert.match(text, /^\[.+\] everything \(not shown below this: 2\)$/m);
 });
 
-test('navigate gives the document, and apart from it its parent and the nodes that it leads to, also after a restart', async (t) => {
+test('navigate gives the document, and apart from it its parent and the nodes that it leads to or none, also after a restart', async (t) => {
   const { call, extend, restart } = await start(t);
   const root = await extend('everything');
   const [animals, plants] = [await extend('what moves', root), await extend('what grows', root)];
@@ -104,7 +116,11 @@ test('navigate gives the document, and apart from it its parent and the nodes th
     isError: false,
   });
   assert.equal((await call('navigate', { id: animals })).around, `Parent: [${root}]\nLeads to:\n[${cat}] what purrs`);
-  assert.deepEqual(await call('navigate', { id: plants }), { text: '# what grows\n', around: `Parent: [${root}]`, isError: false });
+  assert.deepEqual(await call('navigate', { id: plants }), {
+    text: '# what grows\n',
+    around: `Parent: [${root}]\nLeads to: none`,
+    isError: false,
+  });
 });
 
 test('a node from before the short ids still works', async (t) => {

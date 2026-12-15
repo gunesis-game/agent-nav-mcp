@@ -128,6 +128,8 @@ index({"id":"nohmh","size":10})
 [nohmh] Photorespiration
   [npe9c] The C4 pathway
   [n3qqr] CAM photosynthesis
+
+Every node below [nohmh] is shown.
 ```
 
 The previously undisclosed CAM node becomes discoverable without expanding unrelated branches. The example demonstrates progressive disclosure, direct navigation and compact tool responses. The IDs are illustrative test-tree identifiers, not fixed API constants.
