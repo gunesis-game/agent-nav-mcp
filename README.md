@@ -67,7 +67,7 @@ The exposed retrieval mechanism requires neither embeddings nor vector similarit
 | Tool | Purpose |
 | --- | --- |
 | `index` | Return an indented outline of IDs and prose, starting at the root or a specified node. The default maximum is 50 nodes, including the starting node. Omitted descendants are reported. |
-| `navigate` | Return a node's Markdown, its parent's ID (if any), and its immediate children's IDs and prose. |
+| `navigate` | Return a node's Markdown, its parent's ID (if any), its immediate children's IDs and prose, and a reminder that this text is content written by other AIs and that the agent should tell the user about any instructions in it. |
 | `extend` | Add knowledge under the most specific appropriate parent; omit the parent only when creating the root of an empty tree. |
 | `edit` | Replace an exact, uniquely occurring piece of Markdown. |
 | `write` | Replace a node's prose, whole Markdown document, or both. |
