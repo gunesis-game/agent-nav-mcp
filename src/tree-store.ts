@@ -54,18 +54,21 @@ export class TreeStore {
   }
 
   /**
-   * Adds a node for the outline and one for each node below it, each with research prose and no document yet, and returns
-   * them all with the phases of their branch. Without a parent, the outline is at the top.
+   * Adds a node for the outline and one for each node below it, each with prose in every framing that all nodes of its
+   * branch have and no document yet, and returns them all with the phases of their branch. Without a parent, the outline is at the top.
    */
   extend(parentId: string | undefined, outline: TreeOutline): Promise<{ view: TreeView; phases: TreePhases }> {
     return this.#inTurn(async () => {
       const added: TreeNode[] = [];
       const add = (tree: Tree, { prose, children = [] }: TreeOutline, parent: string | undefined): Tree => {
-        const leaf: TreeNode = { node: { id: this.#createId(tree), 'leads-to': [], framing: { research: { prose } } } };
+        const framing = Object.fromEntries(Object.entries(prose).map(([each, text]) => [each, { prose: text }]));
+        const leaf: TreeNode = { node: { id: this.#createId(tree), 'leads-to': [], framing } };
         added.push(leaf);
         return children.reduce((below, child) => add(below, child, leaf.node.id), tree.extend(leaf, parent));
       };
-      const tree = add(await this.#readTree(), outline, parentId);
+      const before = await this.#readTree();
+      new TreePhases(before).checkOutline(parentId, outline);
+      const tree = add(before, outline, parentId);
       await this.#writeTree(tree);
       return { view: tree.view(added[0]!.node.id, added.length), phases: new TreePhases(tree) };
     });

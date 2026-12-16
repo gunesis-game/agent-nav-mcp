@@ -1,5 +1,6 @@
 import { Refusal } from './refusal.ts';
 import type { TreeFraming } from './tree-framing.ts';
+import type { TreeOutline } from './tree-outline.ts';
 import type { TreePhase } from './tree-phase.ts';
 import { Tree } from './tree.ts';
 
@@ -15,7 +16,7 @@ export class TreePhases {
     this.#tree = tree;
   }
 
-  /** The phase of the top branch that a node is in. Nodes added or moved there can take it back to an earlier one. */
+  /** The phase of the top branch that a node is in. Nodes added there take it back to write their documents, and nodes moved there can take it further back. */
   of(id: string): TreePhase {
     const top = this.#tree.topOf(id);
     const branch = this.#tree.branchOf(top.node.id);
@@ -58,10 +59,38 @@ export class TreePhases {
       + `${waiting.map((child) => `[${child.node.id}]`).join(', ')}. A parent comes after all its children.`);
   }
 
+  /** Every node of an outline to add below a parent has prose in exactly the framings that all nodes of its branch have. */
+  checkOutline(parentId: string | undefined, outline: TreeOutline): void {
+    const needed = this.#framingsBelow(parentId);
+    const check = ({ prose, children = [] }: TreeOutline): void => {
+      const given = Tree.framings.filter((framing) => prose[framing] !== undefined);
+      if (given.length !== needed.length || given.some((framing, index) => framing !== needed[index])) {
+        const where = parentId === undefined
+          ? 'A new branch at the top starts with research alone.'
+          : `${TreePhases.explain(this.of(parentId))} Every node of the branch has ${needed.join(', ')}.`;
+        throw new Refusal(`${where} Give each node of the outline prose in exactly ${needed.join(', ')}. `
+          + `The node with the research prose "${prose.research}" has it in ${given.join(', ')}.`);
+      }
+      children.forEach(check);
+    };
+    check(outline);
+  }
+
   /** A document for a framing comes once the whole branch has its prose, and can be replaced after the branch has passed it. */
   checkMarkdown(id: string, framing: TreeFraming): void {
     const phase = this.of(id);
     if (this.#after(framing, phase) || (framing === phase.framing && phase.step === 'outline')) this.#refuse(phase, framing);
+  }
+
+  /**
+   * The framings that a node added below a parent needs prose in: every framing that all nodes of its top branch have, so
+   * that the branch need not go back to outline them, and no later one. At the top, a new branch starts with research.
+   */
+  #framingsBelow(parentId: string | undefined): TreeFraming[] {
+    if (parentId === undefined) return ['research'];
+    const { framing, step } = this.of(parentId);
+    if (framing === undefined) return [...Tree.framings];
+    return Tree.framings.slice(0, Tree.framings.indexOf(framing) + (step === 'write' ? 1 : 0));
   }
 
   #after(framing: TreeFraming, { framing: current }: TreePhase): boolean {

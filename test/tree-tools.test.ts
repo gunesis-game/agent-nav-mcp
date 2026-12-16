@@ -45,7 +45,7 @@ const start = async (t: TestContext) => {
   };
   /** Adds a node with a research document. */
   const extend = async (prose: string, parent?: string): Promise<string> => {
-    const { text, isError } = await call('extend', { parent, outline: { prose } });
+    const { text, isError } = await call('extend', { parent, outline: { prose: { research: prose } } });
     assert.equal(isError, false, text);
     const id = text.match(/^\[(\w+)\]/)?.[1] ?? assert.fail(text);
     assert.equal((await call('write', { id, framing: 'research', markdown: `# ${prose}\n` })).text, 'Done.');
@@ -115,7 +115,7 @@ test('index puts subjects that belong to no node side by side at the top, each i
   const { call, extend, index } = await start(t);
   const animals = await extend('what moves');
   const cat = await extend('what purrs', animals);
-  await call('extend', { outline: { prose: 'how payments work' } });
+  await call('extend', { outline: { prose: { research: 'how payments work' } } });
   const money = (await index()).text.match(/^\[(\w+)\] how payments work/m)?.[1];
 
   assert.deepEqual(await index(), {
@@ -170,18 +170,18 @@ test('extend adds a whole outline with research prose and without documents, whi
   const root = await extend('everything');
   const added = await call('extend', {
     parent: root,
-    outline: { prose: 'what moves', children: [{ prose: 'what purrs' }, { prose: 'what flies', children: [{ prose: 'what sings' }] }] },
+    outline: { prose: { research: 'what moves' }, children: [{ prose: { research: 'what purrs' } }, { prose: { research: 'what flies' }, children: [{ prose: { research: 'what sings' } }] }] },
   });
   const [animals, cat, birds, song] = [...added.text.matchAll(/\[(\w+)\]/g)].map(([, id]) => id!);
 
   assert.equal(added.text, [
-    `[${animals}] what moves (no document yet)`,
-    `  [${cat}] what purrs (no document yet)`,
-    `  [${birds}] what flies (no document yet)`,
-    `    [${song}] what sings (no document yet)`,
+    `[${animals}] research: what moves (no document yet)`,
+    `  [${cat}] research: what purrs (no document yet)`,
+    `  [${birds}] research: what flies (no document yet)`,
+    `    [${song}] research: what sings (no document yet)`,
   ].join('\n'));
   assert.equal(added.around, `${writing(root, 4, 5)} Call navigate for a node before you write its document.`);
-  assert.equal((await index()).text, `[${root}] everything\n${added.text.replace(/^/gm, '  ')}`);
+  assert.equal((await index()).text, `[${root}] everything\n${added.text.replace(/research: /g, '').replace(/^/gm, '  ')}`);
   assert.equal(await read(birds!), 'This node has no research document yet. Write it with write.');
   assert.match((await call('navigate', { id: birds, framing: 'research' })).around ?? '', new RegExp(`\nFramings of this node: research \\(no document yet\\)\nParent: \\[${animals}\\]\nLeads to:\n\\[${song}\\] what sings \\(no document yet\\)\n`));
   assert.deepEqual(await call('edit', { id: birds, framing: 'research', old: 'a', new: 'b' }), { text: 'This node has no research document yet. Write it with write.', around: undefined, isError: true });
@@ -224,6 +224,43 @@ test('a top branch goes through the framings in phases, a parent after its child
 
   assert.equal((await call('delete', { id: cat })).text, 'Done.');
   assert.deepEqual((await readdir(path)).sort(), [`${dog}.research.md`, `${root}.research.md`, 'tree.json'].sort());
+});
+
+test('extend gives new nodes prose in every framing that all nodes of their branch have, so it only goes back to write their documents', async (t) => {
+  const { call, extend, read, index } = await start(t);
+  const root = await extend('everything');
+  const write = async (id: string, framing: string, text: string, kind = 'prose') => {
+    const { text: answer } = await call('write', { id, framing, [kind]: text });
+    assert.equal(answer, 'Done.');
+  };
+  await write(root, 'system', 'a whole');
+  await write(root, 'system', '# a whole\n', 'markdown');
+  await write(root, 'components', 'its parts');
+
+  const refused = await call('extend', { parent: root, outline: { prose: { research: 'what moves' } } });
+  assert.equal(refused.isError, true);
+  assert.equal(refused.text, `${writing(root, 1, 1, 'components')} Every node of the branch has research, system, components. `
+    + 'Give each node of the outline prose in exactly research, system, components. The node with the research prose "what moves" has it in research.');
+  const ahead = await call('extend', { parent: root, outline: { prose: { research: 'a', system: 'b', components: 'c', engineering: 'd' } } });
+  assert.match(ahead.text, /has it in research, system, components, engineering\.$/);
+
+  const added = await call('extend', {
+    parent: root,
+    outline: { prose: { research: 'what moves', system: 'a body', components: 'its limbs' } },
+  });
+  assert.equal(added.isError, false, added.text);
+  const animals = /^\[(\w+)\]/.exec(added.text)?.[1] ?? assert.fail(added.text);
+  assert.equal(added.text, `[${animals}] research: what moves (no document yet) | system: a body (no document yet) | components: its limbs (no document yet)`);
+  assert.equal(added.around, `${writing(root, 1, 2)} Call navigate for a node before you write its document.`);
+  await write(animals, 'research', '# moving\n', 'markdown');
+  assert.equal((await index()).around, `Every node is shown.\n${writing(root, 1, 2, 'system')}`);
+  await write(animals, 'system', '# a body\n', 'markdown');
+  assert.equal((await index()).around, `Every node is shown.\n${writing(root, 2, 2, 'components')}`);
+  assert.equal(await read(animals, 'system'), '# a body\n');
+  await write(animals, 'components', '# limbs\n', 'markdown');
+
+  const top = await call('extend', { outline: { prose: { research: 'how payments work', system: 'a payment system' } } });
+  assert.match(top.text, /^A new branch at the top starts with research alone\. Give each node of the outline prose in exactly research\./);
 });
 
 test('write replaces the document of one node, and nothing else', async (t) => {
@@ -370,13 +407,16 @@ test('refuses what does not fit in the tree, and changes nothing', async (t) => 
     ['navigate', { id: 1, framing: 'research' }],
     ['navigate', { id, framing: 'design' }],
     ['navigate', { id, framing: 'research', depth: 2 }],
-    ['extend', { parent: 'dog', outline: { prose: 'a' } }],
+    ['extend', { parent: 'dog', outline: { prose: { research: 'a' } } }],
     ['extend', { parent: id }],
-    ['extend', { parent: id, outline: { prose: ' ' } }],
-    ['extend', { parent: id, outline: { prose: 'a', children: [{ prose: 'a\nb' }] } }],
-    ['extend', { parent: id, outline: { prose: 'a', markdown: 'a' } }],
-    ['extend', { parent: id, outline: { prose: 'a', framing: 'system' } }],
-    ['extend', { parent: id, prose: 'a', markdown: 'a' }],
+    ['extend', { parent: id, outline: { prose: { research: ' ' } } }],
+    ['extend', { parent: id, outline: { prose: { research: 'a' }, children: [{ prose: { research: 'a\nb' } }] } }],
+    ['extend', { parent: id, outline: { prose: { research: 'a' }, markdown: 'a' } }],
+    ['extend', { parent: id, outline: { prose: { research: 'a' }, framing: 'system' } }],
+    ['extend', { parent: id, outline: { prose: 'a' } }],
+    ['extend', { parent: id, outline: { prose: { research: 'a', design: 'b' } } }],
+    ['extend', { parent: id, outline: { prose: { system: 'a' } } }],
+    ['extend', { parent: id, prose: { research: 'a' }, markdown: 'a' }],
     ['write', { id: 'dog', framing: 'research', markdown: 'a' }],
     ['write', { id, markdown: 'a' }],
     ['write', { id, framing: 'research', markdown: '' }],
@@ -410,7 +450,7 @@ for (const [what, content] of [
     const { path, errors, call } = await start(t);
     await writeFile(join(path, 'tree.json'), content);
 
-    for (const [name, args] of [['index', {}], ['extend', { outline: { prose: 'a' } }]] as const) {
+    for (const [name, args] of [['index', {}], ['extend', { outline: { prose: { research: 'a' } } }]] as const) {
       assert.deepEqual(await call(name, args), { text: 'This failed. The log of the app says why.', around: undefined, isError: true });
     }
     assert.deepEqual(await readdir(path), ['tree.json']);

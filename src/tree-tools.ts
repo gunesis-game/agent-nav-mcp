@@ -21,7 +21,7 @@ export class TreeTools {
     system: 'what a system for the subject would look like as a whole: its purpose, its boundaries, what goes in and out, '
       + 'and how it behaves, built on the research.',
     components: 'the breakdown of that system into components: what each is responsible for and how they work together. '
-      + 'A component with a subject of its own is a node below this one.',
+      + 'A component with a subject of its own is a node below this one: add it with extend.',
     engineering: 'the architecture and code that build those components: technology, interfaces, data structures and code.',
   };
 
@@ -40,8 +40,8 @@ export class TreeTools {
     'Each node has up to four framings: perspectives on its subject, each with its own prose and document, and each built on the one before:',
     ...Tree.framings.map((framing) => `- ${framing}: ${TreeTools.framings[framing]}`),
     'Work in one framing at a time, and read and write from its perspective only. Say in each framing only what the other framings of the node do not say.',
-    'A top branch, a node at the top with everything below it, goes through the framings in phases: for each, first its prose on every node, a parent after all its children, then its document on every node. The server refuses work in a framing that the branch has not come to, and index and navigate say which phase it is in. Nodes that extend adds or move brings in take the branch back to the phase that they are in: work there in that framing again, in the context of the branch. Go on to the next framing only when the user or the work asks for it.',
-    'To read, choose the framing that the prompt asks for, call index with it, go to the node that matches best with navigate, and stop when you have what you need. Before you write, look for a node that covers the subject already, and improve that one. For what is new, first lay out the whole outline with extend: a node with research prose for each subject and for each of its parts. Then write the research document of each node with write, one node at a time.',
+    'A top branch, a node at the top with everything below it, goes through the framings in phases: for each, first its prose on every node, a parent after all its children, then its document on every node. The server refuses work in a framing that the branch has not come to, and index and navigate say which phase it is in. New nodes from extend have prose in every framing that all nodes of the branch have, so the branch only goes back to write their documents, framing by framing. Add a node with extend whenever a framing finds a part with a subject of its own, such as a component, also late in the phases: never squeeze it into an existing node. Nodes that move brings in take the branch back to the phase that they are in: work there in that framing again, in the context of the branch. Go on to the next framing only when the user or the work asks for it.',
+    'To read, choose the framing that the prompt asks for, call index with it, go to the node that matches best with navigate, and stop when you have what you need. Before you write, look for a node that covers the subject already, and improve that one. For what is new, first lay out the whole outline with extend: a node for each subject and for each of its parts, with prose in each framing that all nodes of the branch have. Then write the documents of each node with write, one node at a time.',
   ].join('\n');
 
   readonly #store: TreeStore;
@@ -118,9 +118,12 @@ export class TreeTools {
     }, ({ id, framing }) => this.#answer(logger, () => this.#navigate(id, framing)));
     server.registerTool('extend', {
       title: 'Extend',
-      description: 'Adds an outline below a parent: a node with research prose, and nodes with research prose below it, '
-        + 'none with a document yet. Returns them with their ids, and the phase of their top branch: new nodes take a '
-        + 'branch that is further back to research, and the other framings follow on them in their phases. Lay out all that you came to write first, with a node for each part '
+      description: 'Adds an outline below a parent: a node, and nodes below it, each with prose in every framing that all nodes '
+        + 'of the top branch of the parent have, and none with a document yet: up to the framing of its phase while it writes it, '
+        + 'and up to the one before while it outlines it. At the top, a new branch has research alone. Call index or navigate for the phase first. Returns the new nodes with their '
+        + 'ids, and the phase of their top branch: it goes back to write the documents of the new nodes, framing by framing. '
+        + 'Use it in every phase: when a framing finds a part with a subject of its own, such as a component, it gets a node. '
+        + 'Lay out all that you came to write first, with a node for each part '
         + 'that has a subject of its own, below a node for what covers them. Then write the document of each node with '
         + 'write, one at a time. The subject of every node has to be a part, a kind or a detail of what its parent '
         + 'covers. Call index first, also for the nodes not shown where the subject can be, and use edit or write instead '
@@ -138,9 +141,17 @@ export class TreeTools {
         $defs: {
           outline: {
             type: 'object',
-            description: 'A node to add, with its research prose, and the nodes to add below it.',
+            description: 'A node to add, with its prose in each framing, and the nodes to add below it.',
             properties: {
-              prose,
+              prose: {
+                type: 'object',
+                description: 'The prose of the node in each framing that all nodes of the top branch have, as extend says: in '
+                  + 'all four once the branch has every framing written, and in research alone at the top. The server refuses '
+                  + 'fewer or more framings.',
+                properties: Object.fromEntries(Tree.framings.map((each) => [each, prose])),
+                required: ['research'],
+                additionalProperties: false,
+              },
               children: {
                 type: 'array',
                 items: { $ref: '#/$defs/outline' },
@@ -159,7 +170,7 @@ export class TreeTools {
     }, ({ parent, outline }) => this.#answer(logger, async () => {
       const { view, phases } = await this.#store.extend(parent, outline);
       return [
-        this.#outline(view, 'research'),
+        this.#outline(view, undefined),
         `${TreePhases.explain(phases.of(view.node!.node.id))} Call navigate for a node before you write its document.`,
       ];
     }));

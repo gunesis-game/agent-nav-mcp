@@ -88,6 +88,11 @@ test('describes one node with other prose in a framing, or with a framing more, 
   assert.throws(() => tree.describe('x', 'research', 'new'), Refusal);
 });
 
+test('takes the prose of later framings before their documents, as extend gives it', () => {
+  const framing = { research: { prose: 'x' }, system: { prose: 'y' }, components: { prose: 'z' } };
+  assert.deepEqual(new Tree([{ node: { id: 'a', 'leads-to': [], framing } }]).get('a').node.framing, framing);
+});
+
 test('finds the top of the branch that a node is in, and every node of a branch', () => {
   const tree = new Tree([node('a', 'b'), node('b', 'c'), node('c'), node('d')]);
 
@@ -126,8 +131,8 @@ for (const [what, nodes, message] of [
   ['a node without research', [{ node: { id: 'a', 'leads-to': [], framing: {} } }], /no research framing/],
   ['a framing that does not exist', [{ node: { ...node('a').node, framing: { ...node('a').node.framing, design: { prose: 'x' } } } } as TreeNode], /unknown framing design/],
   ['a framing without prose', [{ node: { ...node('a').node, framing: { research: { prose: ' ' } } } }], /no prose for research/],
-  ['a framing before the document of the one before it', [{ node: { ...node('a').node, framing: { research: { prose: 'x' }, system: { prose: 'y' } } } }], /system before a research document/],
-  ['a framing that skips one', [{ node: { ...node('a').node, framing: { ...node('a').node.framing, components: { prose: 'y' } } } }], /components before a system document/],
+  ['a document before the document of the framing before it', [{ node: { ...node('a').node, framing: { research: { prose: 'x' }, system: { prose: 'y', filepath: 'a.system.md' } } } }], /a system document before a research document/],
+  ['a framing that skips one', [{ node: { ...node('a').node, framing: { ...node('a').node.framing, components: { prose: 'y' } } } }], /components before system$/],
 ] as const) {
   test(`refuses ${what}`, () => {
     assert.throws(() => new Tree(nodes), message);

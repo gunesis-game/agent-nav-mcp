@@ -119,7 +119,7 @@ export class Tree {
       : node));
   }
 
-  /** Every node has research, and a framing only after the document of the one before it. */
+  /** Every node has research, a framing only after the one before it, and a document only after that of the one before it. */
   #checkFramings({ node: { id, framing } }: TreeNode): void {
     if (typeof framing !== 'object' || framing === null) throw new Error(`Node ${id} has no framings`);
     const unknown = Object.keys(framing).find((key) => !(Tree.framings as readonly string[]).includes(key));
@@ -132,7 +132,9 @@ export class Tree {
       }
       if (typeof frame.prose !== 'string' || frame.prose.trim() === '') throw new Error(`Node ${id} has no prose for ${each}`);
       const before = Tree.framings[index - 1];
-      if (before !== undefined && framing[before]?.filepath === undefined) throw new Error(`Node ${id} has ${each} before a ${before} document`);
+      if (before === undefined) return;
+      if (framing[before] === undefined) throw new Error(`Node ${id} has ${each} before ${before}`);
+      if (frame.filepath !== undefined && framing[before]!.filepath === undefined) throw new Error(`Node ${id} has a ${each} document before a ${before} document`);
     });
   }
 
