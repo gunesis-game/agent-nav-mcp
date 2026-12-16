@@ -5,12 +5,13 @@ import { Refusal } from './refusal.ts';
 import type { TreeDocument } from './tree-document.ts';
 import type { TreeFolder } from './tree-folder.ts';
 import type { TreeNode } from './tree-node.ts';
+import type { TreeOutline } from './tree-outline.ts';
 import type { TreeView } from './tree-view.ts';
 import { Tree } from './tree.ts';
 
 /**
- * Keeps the tree in its folder: the nodes in tree.json, and a markdown document for each. It does one thing at a time,
- * so that no change is based on a tree that another one is replacing. The root lets no other instance use the folder.
+ * Keeps the tree in its folder: the nodes in tree.json, and a markdown document for each that has one. It does one
+ * thing at a time, so that no change is based on a tree that another one is replacing. The root lets no other instance use the folder.
  */
 export class TreeStore {
   /** In characters. An AI always reads a whole document, so this limits what one step through the tree can cost. */
@@ -39,46 +40,53 @@ export class TreeStore {
     });
   }
 
-  /** Adds a leaf with its document, and returns its id. Without a parent, it is at the top. */
-  extend(parentId: string | undefined, prose: string, markdown: string): Promise<string> {
+  /**
+   * Adds a node for the outline and one for each node below it, none with a document yet, and returns them all. Without a
+   * parent, the outline is at the top.
+   */
+  extend(parentId: string | undefined, outline: TreeOutline): Promise<TreeView> {
     return this.#inTurn(async () => {
-      this.#checkLength(markdown);
-      const before = await this.#readTree();
-      const id = this.#createId(before);
-      const leaf: TreeNode = { prose, node: { id, filepath: `${id}.md`, 'leads-to': [] } };
-      const tree = before.extend(leaf, parentId);
-      // The document comes first: after a sudden stop, there may be one without a node, but no node without one.
-      await this.#write(leaf.node.filepath, markdown);
+      const added: TreeNode[] = [];
+      const add = (tree: Tree, { prose, children = [] }: TreeOutline, parent: string | undefined): Tree => {
+        const leaf: TreeNode = { prose, node: { id: this.#createId(tree), 'leads-to': [] } };
+        added.push(leaf);
+        return children.reduce((below, child) => add(below, child, leaf.node.id), tree.extend(leaf, parent));
+      };
+      const tree = add(await this.#readTree(), outline, parentId);
       await this.#writeTree(tree);
-      return id;
+      return tree.view(added[0]!.node.id, added.length);
     });
   }
 
-  /** Replaces the prose of a node, its document, or both. */
+  /** Writes the prose of a node, its document, or both. */
   write(id: string, prose: string | undefined, markdown: string | undefined): Promise<void> {
     return this.#inTurn(async () => {
-      const tree = await this.#readTree();
-      const { filepath } = tree.get(id).node;
+      let tree = await this.#readTree();
+      const { filepath = `${id}.md` } = tree.get(id).node;
+      if (prose !== undefined) tree = tree.describe(id, prose);
       if (markdown !== undefined) {
         this.#checkLength(markdown);
+        // The document comes first: after a sudden stop, no node names one that is not there.
         await this.#write(filepath, markdown);
+        tree = tree.document(id, filepath);
       }
-      if (prose !== undefined) await this.#writeTree(tree.describe(id, prose));
+      await this.#writeTree(tree);
     });
   }
 
   /** Replaces one piece of text in the document of a node. Refuses if it is not clear which piece. */
   edit(id: string, old: string, replacement: string): Promise<void> {
     return this.#inTurn(async () => {
-      const node = (await this.#readTree()).get(id);
-      const markdown = await this.#readDocument(node);
+      const { filepath } = (await this.#readTree()).get(id).node;
+      if (filepath === undefined) throw new Refusal('This node has no document yet. Write it with write.');
+      const markdown = await readFile(this.#path(filepath), 'utf8');
       const start = markdown.indexOf(old);
       if (start === -1) throw new Refusal('The old text is not in the document. Call navigate for what is in it.');
       if (start !== markdown.lastIndexOf(old)) throw new Refusal('The old text is in the document more than once. Include more of the text around it.');
       const edited = markdown.slice(0, start) + replacement + markdown.slice(start + old.length);
       if (edited.trim() === '') throw new Refusal('This would leave the document empty.');
       this.#checkLength(edited);
-      await this.#write(node.node.filepath, edited);
+      await this.#write(filepath, edited);
     });
   }
 
@@ -87,21 +95,21 @@ export class TreeStore {
     return this.#inTurn(async () => this.#writeTree((await this.#readTree()).move(id, parentId)));
   }
 
-  /** Deletes a leaf with its document. */
+  /** Deletes a leaf with its document, if it has one. */
   delete(id: string): Promise<void> {
     return this.#inTurn(async () => {
       const tree = await this.#readTree();
       const { filepath } = tree.get(id).node;
-      // The document goes last, for the same reason that it comes first in extend.
+      // The document goes last, for the same reason that it comes first in write.
       await this.#writeTree(tree.delete(id));
-      await rm(this.#path(filepath), { force: true });
+      if (filepath !== undefined) await rm(this.#path(filepath), { force: true });
     });
   }
 
   #checkLength(markdown: string): void {
     if (markdown.length <= TreeStore.longestDocument) return;
     throw new Refusal(`The document would have ${markdown.length} characters, and the most is ${TreeStore.longestDocument}. `
-      + 'Give each part with a subject of its own its own node below this one, and keep here what covers them all. '
+      + 'Extend this node with a node for each part that has a subject of its own, and keep here what covers them all. '
       + 'Leave out only what is not needed, never what is true and needed to make it fit.');
   }
 
@@ -113,8 +121,8 @@ export class TreeStore {
     return id;
   }
 
-  #readDocument(node: TreeNode): Promise<string> {
-    return readFile(this.#path(node.node.filepath), 'utf8');
+  async #readDocument({ node: { filepath } }: TreeNode): Promise<string | undefined> {
+    return filepath === undefined ? undefined : readFile(this.#path(filepath), 'utf8');
   }
 
   async #readTree(): Promise<Tree> {

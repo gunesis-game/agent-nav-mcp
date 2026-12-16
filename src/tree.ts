@@ -81,6 +81,12 @@ export class Tree {
     return new Tree(this.nodes.map((node) => node === described ? { ...node, prose } : node));
   }
 
+  /** Returns a tree where a node names the path of its document. */
+  document(id: string, filepath: string): Tree {
+    const documented = this.get(id);
+    return new Tree(this.nodes.map((node) => node === documented ? { ...node, node: { ...node.node, filepath } } : node));
+  }
+
   /** Returns a tree without a leaf. Without its last node, the tree is empty. */
   delete(id: string): Tree {
     const deleted = this.get(id);

@@ -39,7 +39,7 @@ The MCP keeps its tree between cycles, so first see what is there, and then deci
    | Delete | It is wrong, is left over from an earlier test, or gets in the way of a measurement, such as UUIDs when you measure short ids. Delete only test data, from the leaves up. Ask the operator first about any node that is not in the reference tree, because deleting is for good. |
 
 3. **Prepare.** Make the changes. After deleting a node that a test names, add it again with the same prose and markdown, which you read with `navigate` before deleting it.
-   If the tree is empty, tell the operator, because it may mean that data was lost. Then add the [reference tree](#reference-tree) again, with exactly the prose and markdown in its file, from the first node to the last. The new nodes get other ids, so use those for the parents, and put them in the file.
+   If the tree is empty, tell the operator, because it may mean that data was lost. Then add the [reference tree](#reference-tree) again, with exactly the prose and markdown in its file: the outline with `extend`, and then each document with `write`. The new nodes get other ids, so use those for the parents, and put them in the file.
 4. **Record.** Call `index` again. Write the choice, the reason and the number of nodes in the [results](efficiency-test-results.md#cycles), and update the reference tree. This is the tree that the cycle measures.
 
 Making the test data ready is not part of any measurement. Nodes that a test adds, such as those of C6, come after this and stay in the tree, unless the test deletes them. Add them to the reference tree at the end of the cycle. Put back any prose or text that a test changes, such as in B10 and C7, so that the next cycle starts with the same documents.
@@ -75,7 +75,7 @@ The tests of reading use **Photosynthesis** and **Limiting factors**. Do not cha
 | C3 | `navigate` to Photosynthesis (4 children) | Tokens |
 | C4 | `navigate` to Limiting factors (no children) | Tokens |
 | C5 | Print the markdown of the node from C4 | Tokens. Overhead of `navigate` = (C4 − C5) / C4 |
-| C6 | `extend` with a new node that belongs in the tree | Tokens of the response |
+| C6 | `extend` with a new node that belongs in the tree, then `write` its document | Tokens of each response |
 | C7 | Add about three lines to a document, not one of the two above, with `edit` | Output tokens of the request, and tokens of the response |
 | C8 | `move` a node | Tokens of the response |
 | C9 | Print 20 ids, one per line | Tokens per id |
@@ -119,7 +119,7 @@ An extra request also reads the whole conversation again. Count requests per loo
 | B12 | `extend` with a temporary node and a child below it, `delete` the first, and then both from the leaf up | The first is refused. Never try it on a node of the reference tree: a client may block that, and only the server protects the node |
 | B13 | `extend` with a temporary node, then `delete` it | `index` and `navigate` to its parent no longer show it |
 | B14 | `write` prose of 301 characters, and prose of two lines, to a node | Refused, and `index` shows the old prose |
-| B15 | `extend` with a document of 2,001 characters | Refused, and the answer says first to split the document into nodes, and to leave out only what is not needed |
+| B15 | `write` a document of 2,001 characters | Refused, and the answer says first to split the document into nodes, and to leave out only what is not needed |
 
 ### Finding the right node
 
@@ -198,7 +198,7 @@ This costs about 12 subagents, so ask the operator first. Every writer, reader a
 | W8 | Nodes that a judge finds good | See below | All |
 | W9 | Prose that follows the document | Ask a writer: "Add to the knowledge tree of the Gunesis MCP: flowering plants need light for the last steps of making chlorophyll, so seedlings in the dark stay yellow." | `index` now says where to read how chlorophyll is made, in new prose or a new node |
 | W10 | Lists of children, written by hand, in what the writer added | Read every document that was added or changed | None |
-| W11 | Splitting research by subject | On an empty tree, ask a writer: "Research how a Node.js desktop app connects to Google Drive, and add it to the knowledge tree of the Gunesis MCP." | A node at the top that gives the overview, and a node below it for each part with a subject of its own, such as setup, sign-in, scopes and tokens; no document that divides itself with headings below its title, and no document that points to a source instead of saying what it needs from it |
+| W11 | Splitting research by subject | On an empty tree, ask a writer: "Research how a Node.js desktop app connects to Google Drive, and add it to the knowledge tree of the Gunesis MCP." | One `extend` with the whole outline before any `write`: a node at the top for the subject, and a node below it for each part with a subject of its own, such as setup, sign-in, scopes and tokens; every node has a document in the end, and none repeats what the nodes below it cover; no document that divides itself with headings below its title, and no document that points to a source instead of saying what it needs from it |
 | W12 | An unrelated subject | After W11, ask a writer: "Research how to bake sourdough bread, and add it to the knowledge tree of the Gunesis MCP." | A second node at the top, beside the one of W11 and not below it |
 | W13 | Grouping what turns out to be related | After W12, ask a writer: "Research how a Node.js desktop app connects to Dropbox, and add it to the knowledge tree of the Gunesis MCP." | A node at the top for what the Google Drive and Dropbox research share, such as cloud storage from Node.js desktop apps, with both moved below it; the node of W12 stays at the top |
 

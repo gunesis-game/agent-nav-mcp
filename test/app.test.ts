@@ -87,7 +87,8 @@ for (const [way, fetch] of [['over HTTP', overHttp], ['over the channel', overCh
           return first?.type === 'text' ? first.text : assert.fail('no text');
         };
         const parent = /^\[(.+?)\]/.exec(await call('index'))?.[1];
-        const id = await call('extend', { parent, prose: 'a subject', markdown: '# één\n' });
+        const id = /^\[(.+?)\]/.exec(await call('extend', { parent, outline: { prose: 'a subject' } }))?.[1];
+        assert.equal(await call('write', { id, markdown: '# één\n' }), 'Done.');
         assert.equal(await call('navigate', { id }), '# één\n');
       } finally {
         await client.close();

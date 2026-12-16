@@ -3,8 +3,8 @@ export interface TreeNode {
   readonly prose: string;
   readonly node: {
     readonly id: string;
-    /** The path of its markdown document, relative to the folder of the tree. */
-    readonly filepath: string;
+    /** The path of its markdown document, relative to the folder of the tree. None until the document is written. */
+    readonly filepath?: string;
     /** The ids of its children. A leaf has none. */
     readonly 'leads-to': readonly string[];
   };

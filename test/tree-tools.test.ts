@@ -43,10 +43,13 @@ const start = async (t: TestContext) => {
       await client.close();
     }
   };
+  /** Adds a node with a document. */
   const extend = async (prose: string, parent?: string): Promise<string> => {
-    const { text, isError } = await call('extend', { parent, prose, markdown: `# ${prose}\n` });
+    const { text, isError } = await call('extend', { parent, outline: { prose } });
     assert.equal(isError, false, text);
-    return text;
+    const id = text.match(/^\[(\w+)\]/)?.[1] ?? assert.fail(text);
+    assert.equal((await call('write', { id, markdown: `# ${prose}\n` })).text, 'Done.');
+    return id;
   };
   /** Gives the document of a node. */
   const read = async (id: string): Promise<string> => (await call('navigate', { id })).text;
@@ -150,6 +153,35 @@ test('a node from before the short ids still works', async (t) => {
   assert.equal(await read(id), '# old\n');
 });
 
+test('extend adds a whole outline without documents, which write then gives each node one at a time', async (t) => {
+  const { path, call, extend, read } = await start(t);
+  const root = await extend('everything');
+  const added = await call('extend', {
+    parent: root,
+    outline: { prose: 'what moves', children: [{ prose: 'what purrs' }, { prose: 'what flies', children: [{ prose: 'what sings' }] }] },
+  });
+  const [animals, cat, birds, song] = [...added.text.matchAll(/\[(\w+)\]/g)].map(([, id]) => id!);
+
+  assert.equal(added.text, [
+    `[${animals}] what moves (no document yet)`,
+    `  [${cat}] what purrs (no document yet)`,
+    `  [${birds}] what flies (no document yet)`,
+    `    [${song}] what sings (no document yet)`,
+  ].join('\n'));
+  assert.equal(added.around, 'Now write the document of each node with write, one at a time, and call navigate for it first.');
+  assert.equal((await call('index')).text, `[${root}] everything\n${added.text.replace(/^/gm, '  ')}`);
+  assert.equal(await read(birds!), 'This node has no document yet. Write it with write.');
+  assert.match((await call('navigate', { id: birds })).around ?? '', new RegExp(`^Parent: \\[${animals}\\]\nLeads to:\n\\[${song}\\] what sings \\(no document yet\\)\n`));
+  assert.deepEqual(await call('edit', { id: birds, old: 'a', new: 'b' }), { text: 'This node has no document yet. Write it with write.', around: undefined, isError: true });
+  assert.deepEqual((await readdir(path)).sort(), [`${root}.md`, 'tree.json']);
+
+  assert.equal((await call('write', { id: birds, markdown: '# wings\n' })).text, 'Done.');
+  assert.equal(await read(birds!), '# wings\n');
+  assert.match((await call('index', { id: animals })).text, new RegExp(`\n  \\[${birds}\\] what flies\n`));
+  assert.equal((await call('delete', { id: cat })).text, 'Done.');
+  assert.deepEqual((await readdir(path)).sort(), [`${birds}.md`, `${root}.md`, 'tree.json'].sort());
+});
+
 test('write replaces the document of one node, and nothing else', async (t) => {
   const { call, extend, read } = await start(t);
   const root = await extend('everything');
@@ -207,13 +239,12 @@ test('refuses a document that is too long, however it gets that long, and says w
   assert.equal((await call('write', { id, markdown: longest })).text, 'Done.');
 
   for (const [name, args] of [
-    ['extend', { parent: id, prose: 'a', markdown: `${longest}c` }],
     ['write', { id, prose: 'new', markdown: `${longest}c` }],
     ['edit', { id, old: 'b', new: 'bc' }],
   ] as const) {
     const { text, isError } = await call(name, args);
     assert.equal(isError, true, name);
-    assert.match(text, /would have 2001 characters, and the most is 2000\. Give each part .+ its own node below this one, .+ to make it fit\.$/);
+    assert.match(text, /would have 2001 characters, and the most is 2000\. Extend this node with a node for each part .+ to make it fit\.$/);
   }
   assert.equal(await read(id), longest);
   assert.equal((await call('index')).text, `[${id}] everything`);
@@ -296,10 +327,12 @@ test('refuses what does not fit in the tree, and changes nothing', async (t) => 
     ['navigate', { id: '../tree' }],
     ['navigate', { id: 1 }],
     ['navigate', { id, depth: 2 }],
-    ['extend', { parent: 'dog', prose: 'a', markdown: 'a' }],
-    ['extend', { parent: id, prose: ' ', markdown: 'a' }],
-    ['extend', { parent: id, prose: 'a\nb', markdown: 'a' }],
-    ['extend', { parent: id, prose: 'a', markdown: '' }],
+    ['extend', { parent: 'dog', outline: { prose: 'a' } }],
+    ['extend', { parent: id }],
+    ['extend', { parent: id, outline: { prose: ' ' } }],
+    ['extend', { parent: id, outline: { prose: 'a', children: [{ prose: 'a\nb' }] } }],
+    ['extend', { parent: id, outline: { prose: 'a', markdown: 'a' } }],
+    ['extend', { parent: id, prose: 'a', markdown: 'a' }],
     ['write', { id: 'dog', markdown: 'a' }],
     ['write', { id, markdown: '' }],
     ['write', { id, prose: ' ' }],
@@ -323,7 +356,7 @@ test('never replaces a tree that it cannot read, and logs why without telling th
   const { path, errors, call } = await start(t);
   await writeFile(join(path, 'tree.json'), '[{');
 
-  for (const [name, args] of [['index', {}], ['extend', { prose: 'a', markdown: 'a' }]] as const) {
+  for (const [name, args] of [['index', {}], ['extend', { outline: { prose: 'a' } }]] as const) {
     assert.deepEqual(await call(name, args), { text: 'This failed. The log of the app says why.', around: undefined, isError: true });
   }
   assert.deepEqual(await readdir(path), ['tree.json']);

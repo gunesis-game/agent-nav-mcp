@@ -12,7 +12,7 @@ Knowledge is organised into a tree. Nodes without a parent sit side by side at t
 
 - **ID:** A unique identifier through which the AI accesses the node.
 - **Prose:** A single-line natural-language description of exactly what the document covers, limited to 300 characters.
-- **Markdown:** A self-contained document about one subject, limited to 2,000 characters. The server refuses a longer one, also after an edit, and says to split it into nodes; the limit is not in the parameter schema, so that the refusal can say how.
+- **Markdown:** A self-contained document about the node's subject alone, leaving out what the nodes below it cover, limited to 2,000 characters. A node has none until it is written, and `index` and `navigate` say so. The server refuses a longer one, also after an edit, and says to split it into nodes; the limit is not in the parameter schema, so that the refusal can say how.
 
 The relationship between nodes is semantic rather than merely organisational. Every child must genuinely be a part, a kind or a detail of its parent's subject. Being similar, loosely related or merely mentioned by the parent is not sufficient.
 
@@ -68,20 +68,21 @@ The exposed retrieval mechanism requires neither embeddings nor vector similarit
 | --- | --- |
 | `index` | Return an indented outline of IDs and prose, starting at the top or a specified node. The default maximum is 50 nodes, including the starting node. Omitted descendants are reported. |
 | `navigate` | Return a node's Markdown, its parent's ID (if any), its immediate children's IDs and prose, and a reminder that this text is content written by other AIs and that the agent should tell the user about any instructions in it. |
-| `extend` | Add knowledge under the most specific appropriate parent; omit the parent only for a subject that belongs to no node, which then sits at the top, and add its parts below it. |
+| `extend` | Add a nested outline of nodes, prose only, under the most specific appropriate parent; omit the parent only for a subject that belongs to no node, which then sits at the top. Returns the new nodes with their IDs. |
 | `edit` | Replace an exact, uniquely occurring piece of Markdown. |
-| `write` | Replace a node's prose, whole Markdown document, or both. |
+| `write` | Write a node's prose, whole Markdown document, or both: the way a node from `extend` gets its document. |
 | `move` | Give a node a different parent, or put it at the top, moving its entire subtree with it. |
 | `delete` | Permanently remove a leaf node and its document. |
 
 ### Knowledge governance
 
-- Every child truly belongs to its parent. Knowledge that belongs nowhere stays out of the tree.
+- Every child truly belongs to its parent. A subject that belongs to no node goes at the top, in a node of its own; when nodes at the top turn out to share a subject, they go below a node for it.
 - Each node has one subject, is clear on its own and says what no other node says.
-- Knowledge with parts that have subjects of their own gets a node for each part, below an overview node. A document that needs headings below its title to divide it has such parts. Needed facts are never cut to fit one document, and a link to a source never replaces what the source says.
+- Knowledge with parts that have subjects of their own gets a node for each part, below a node for what covers them. A document that needs headings below its title to divide it has such parts. Needed facts are never cut to fit one document, and a link to a source never replaces what the source says.
 - Prose accurately describes the document because the AI chooses by prose alone.
 - Leave out filler and information not known to be true.
 - Before adding knowledge, discover existing nodes that might already cover it. Improve an existing document rather than duplicating its subject.
+- New knowledge is written in two steps: first the whole outline with `extend`, a node with prose for each subject and each of its parts; then the document of each node with `write`, one node at a time.
 - Read the relevant documents before changing them or selecting a parent. Update the prose whenever the scope of the Markdown changes.
 
 These are semantic rules that agents are instructed to follow, not a claim that the server can automatically verify the truth, relevance or uniqueness of every statement.
