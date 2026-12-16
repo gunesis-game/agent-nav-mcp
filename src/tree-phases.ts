@@ -30,16 +30,27 @@ export class TreePhases {
     return { top, framing: undefined, step: 'write', remaining: 0, total };
   }
 
+  /**
+   * The parts that the framings break a node into. Each with a subject of its own is a node below it, and the phase says so
+   * while it works in that framing: an AI follows the phase, and would otherwise fill in the nodes that the branch has.
+   */
+  static readonly #parts: Readonly<Partial<Record<TreeFraming, string>>> = {
+    components: 'Each component with a subject of its own is a node below the one it is part of',
+    engineering: 'Each module or interface with a subject of its own is a node below the component it builds',
+  };
+
   /** What the phase is, and what to do in it. */
   static explain({ top, framing, step, remaining, total }: TreePhase): string {
     const branch = `The top branch [${top.node.id}]`;
     if (framing === undefined) return `${branch} has every framing written.`;
+    const parts = TreePhases.#parts[framing];
+    const grow = parts === undefined ? '' : ` ${parts}: add it with extend before writing about it, never squeeze it into an existing node.`;
     if (step === 'outline') {
       return `${branch} is in the ${framing} phase, outlining: ${remaining} of ${total} nodes still need ${framing} prose. `
-        + 'Give it to each with write, a parent after all its children.';
+        + `Give it to each with write, a parent after all its children.${grow}`;
     }
     return `${branch} is in the ${framing} phase, writing: ${remaining} of ${total} nodes still need a ${framing} document. `
-      + 'Write each with write, one at a time.';
+      + `Write each with write, one at a time.${grow}`;
   }
 
   /**

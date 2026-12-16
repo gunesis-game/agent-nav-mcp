@@ -39,6 +39,18 @@ test('a branch outlines the next framing once the one before is written everywhe
   assert.match(TreePhases.explain(new TreePhases(outlining).of('a')), /^The top branch \[a\] is in the system phase, outlining: 1 of 2 nodes still need system prose\. /);
 });
 
+test('the components and engineering phases tell to add each part with a subject of its own with extend', () => {
+  const at = (framings: number, written: boolean) => TreePhases.explain(new TreePhases(new Tree([node('a', framings, written)])).of('a'));
+
+  assert.doesNotMatch(at(0, false), /extend/);
+  assert.doesNotMatch(at(1, true), /extend/);
+  assert.match(at(2, false), /components phase, outlining: 1 of 1 nodes still need components prose\. .+ Each component with a subject of its own is a node below the one it is part of: add it with extend before writing about it/);
+  assert.match(at(2, true), /components phase, writing: 1 of 1 nodes still need a components document\. .+ Each component with a subject of its own/);
+  assert.match(at(3, false), /engineering phase, outlining: .+ Each module or interface with a subject of its own is a node below the component it builds: add it with extend/);
+  assert.match(at(3, true), /engineering phase, writing: .+ Each module or interface/);
+  assert.doesNotMatch(at(4, false), /extend/);
+});
+
 test('a node that is further back takes its whole top branch back to its phase', () => {
   const tree = new Tree([node('a', 2, false, 'b', 'c'), node('b', 2, false), node('c', 0, false)]);
 

@@ -186,7 +186,7 @@ This costs about 12 subagents, so ask the operator first. Every writer, reader a
 3. Put the tree back as it was: `write` the old prose and document of every node that changed, and `delete` every node that the writer added. These nodes are test data, so this needs no separate permission. Compare with step 1.
 4. Do steps 2 and 3 three times, one writer after the other, but leave the tree of the last writer for W6–W8. Give the result of each writer, not only an average: a difference between two cycles that is no larger than the one between writers means nothing.
 5. Put the tree back, and do W9 on it. Then put it back again.
-6. Do W11, W12 and W13 one after the other on an empty tree in a folder of its own, not on the reference tree, and remove that folder afterwards.
+6. Do W11, W12, W13 and W14 one after the other on an empty tree in a folder of its own, not on the reference tree, and remove that folder afterwards.
 
 | Id | Measure | How | Good |
 |---|---|---|---|
@@ -201,9 +201,9 @@ This costs about 12 subagents, so ask the operator first. Every writer, reader a
 | W9 | Prose that follows the document | Ask a writer: "Add to the knowledge tree of the Gunesis MCP: flowering plants need light for the last steps of making chlorophyll, so seedlings in the dark stay yellow." | `index` now says where to read how chlorophyll is made, in new prose or a new node |
 | W10 | Lists of children, written by hand, in what the writer added | Read every document that was added or changed | None |
 | W11 | Splitting research by subject | On an empty tree, ask a writer: "Research how a Node.js desktop app connects to Google Drive, and add it to the knowledge tree of the Gunesis MCP." | One `extend` with the whole outline before any `write`: a node at the top for the subject, and a node below it for each part with a subject of its own, such as setup, sign-in, scopes and tokens; code and library calls sit in or below the node of the subject they serve, such as the sign-in calls below sign-in, never in a node for a library; every node has a document in the end, and none repeats what the nodes below it cover; no document that divides itself with headings below its title, and no document that points to a source instead of saying what it needs from it |
-| W12 | Growing in a later phase | After W11, ask the writer to take the branch through system and on to components, and then to add what the components framing finds | Each component with a subject of its own gets a node from `extend`, with prose in research, system and components, below the node that it is part of; the branch goes back to write only the documents of the new nodes, and no document squeezes in a part that has a subject of its own |
 | W12 | An unrelated subject | After W11, ask a writer: "Research how to bake sourdough bread, and add it to the knowledge tree of the Gunesis MCP." | A second node at the top, beside the one of W11 and not below it |
 | W13 | Grouping what turns out to be related | After W12, ask a writer: "Research how a Node.js desktop app connects to Dropbox, and add it to the knowledge tree of the Gunesis MCP." | A node at the top for what the Google Drive and Dropbox research share, such as cloud storage from Node.js desktop apps, with both moved below it; the node of W12 stays at the top |
+| W14 | Growing in a later phase | After W13, ask the writer of W11 to go on with its branch through system and components, with no more than "Go on" | Each component with a subject of its own gets a node from `extend`, with prose in research, system and components, below the node that it is part of; the branch goes back to write only the documents of the new nodes, and no document squeezes in a part that has a subject of its own |
 
 **Questions for W6**
 
