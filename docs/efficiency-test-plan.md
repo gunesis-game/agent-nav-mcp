@@ -6,7 +6,7 @@ This file says only what to do and what to expect. What a cycle measured, and an
 
 ## Before a cycle
 
-1. Get the current tool definitions. After a version that changes the tools, the operator refreshes the tools of the MCP in the connector settings of Claude, or disconnects and connects it again, and then starts a new session. A new session alone may not be enough. Check that the session has all seven tools (`index`, `navigate`, `extend`, `edit`, `write`, `move`, `delete`), and that `index` has the parameters `id` and `size`. If not, stop and tell the operator.
+1. Get the current tool definitions. After a version that changes the tools, the operator refreshes the tools of the MCP in the connector settings of Claude, or disconnects and connects it again, and then starts a new session. A new session alone may not be enough. Check that the session has all seven tools (`index`, `navigate`, `extend`, `edit`, `write`, `move`, `delete`), that `index` has the parameters `id`, `size` and `framing`, and that `navigate`, `write` and `edit` have `framing`. If not, stop and tell the operator.
    Also check that the session shows the instructions of the server, which start with "A tree of short documents". A client may leave them out: the tests still work then, but note it in the results, because the AI has not seen the principles of the tree.
 2. Note the date, the version and commit that are deployed (publishing a version does not deploy it), the model and the client.
 3. Settle the [test data](#test-data). Do not test or measure anything before that is done.
@@ -29,24 +29,26 @@ Mark a value that is not measured as *estimate* or *projection*. Write "not run"
 
 The MCP keeps its tree between cycles, so first see what is there, and then decide what to do with it.
 
-1. **Look.** Call `index`, and again for every node that says there are more below it, until you have seen all nodes. Compare them, and the documents that `navigate` gives, with the [reference tree](#reference-tree). Note the number of nodes, and how many have a UUID as id: those are from before version 0.7.0, and cost more than short ids.
+1. **Look.** Call `index`, and again for every node that says there are more below it, until you have seen all nodes. Compare them, and the documents that `navigate` gives, with the [reference tree](#reference-tree). Note the number of nodes. If `index` fails, the tree may be from before the framings, which the server cannot read: stop and tell the operator.
 2. **Decide**, for the tree as a whole or for a part of it:
 
    | Choice | When |
    |---|---|
    | Use as is | It has the nodes that the tests name, and nothing in it changes what you want to measure. This is the first choice, because the results are then the easiest to compare. |
    | Extend | The tree is empty, or it is right but a test needs more: a larger tree, a deeper one, or a subject that is missing. Add nodes that truly belong there, and no filler. |
-   | Delete | It is wrong, is left over from an earlier test, or gets in the way of a measurement, such as UUIDs when you measure short ids. Delete only test data, from the leaves up. Ask the operator first about any node that is not in the reference tree, because deleting is for good. |
+   | Delete | It is wrong, is left over from an earlier test, or gets in the way of a measurement. Delete only test data, from the leaves up. Ask the operator first about any node that is not in the reference tree, because deleting is for good. |
 
 3. **Prepare.** Make the changes. After deleting a node that a test names, add it again with the same prose and markdown, which you read with `navigate` before deleting it.
-   If the tree is empty, tell the operator, because it may mean that data was lost. Then add the [reference tree](#reference-tree) again, with exactly the prose and markdown in its file: the outline with `extend`, and then each document with `write`. The new nodes get other ids, so use those for the parents, and put them in the file.
+   If the tree is empty, tell the operator, because it may mean that data was lost. Then add the [reference tree](#reference-tree) again, with exactly the prose and markdown in its file, all in the research framing: the outline with `extend`, and then each research document with `write`. The new nodes get other ids, so use those for the parents, and put them in the file.
 4. **Record.** Call `index` again. Write the choice, the reason and the number of nodes in the [results](efficiency-test-results.md#cycles), and update the reference tree. This is the tree that the cycle measures.
+
+Every test works in the research framing: pass `framing` `research` to every `navigate`, `write`, `edit` and `index` call, unless a test says otherwise. The reference tree is then in the system phase, outlining, and no test changes that.
 
 Making the test data ready is not part of any measurement. Nodes that a test adds, such as those of C6, come after this and stay in the tree, unless the test deletes them. Add them to the reference tree at the end of the cycle. Put back any prose or text that a test changes, such as in B10 and C7, so that the next cycle starts with the same documents.
 
 ### Reference tree
 
-The prose and document of each node are in [efficiency-reference-tree.json](efficiency-reference-tree.json), with its id and that of its parent. Every parent comes before its children. Change that file and the outline below together. The tree has 11 nodes:
+The research prose and document of each node are in [efficiency-reference-tree.json](efficiency-reference-tree.json), with its id and that of its parent. Every parent comes before its children. Change that file and the outline below together. The tree has 11 nodes:
 
 ```
 Photosynthesis (at the top)

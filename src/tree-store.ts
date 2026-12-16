@@ -4,13 +4,15 @@ import { join } from 'node:path';
 import { Refusal } from './refusal.ts';
 import type { TreeDocument } from './tree-document.ts';
 import type { TreeFolder } from './tree-folder.ts';
+import type { TreeFraming } from './tree-framing.ts';
 import type { TreeNode } from './tree-node.ts';
 import type { TreeOutline } from './tree-outline.ts';
+import { TreePhases } from './tree-phases.ts';
 import type { TreeView } from './tree-view.ts';
 import { Tree } from './tree.ts';
 
 /**
- * Keeps the tree in its folder: the nodes in tree.json, and a markdown document for each that has one. It does one
+ * Keeps the tree in its folder: the nodes in tree.json, and a markdown document for each framing of a node that has one. It does one
  * thing at a time, so that no change is based on a tree that another one is replacing. The root lets no other instance use the folder.
  */
 export class TreeStore {
@@ -24,61 +26,83 @@ export class TreeStore {
     this.#folder = folder;
   }
 
-  /** Returns the nodes nearest to a node, or to the top without an id. There is nothing to view in an empty tree. */
-  view(id: string | undefined, size: number): Promise<TreeView | undefined> {
+  /**
+   * Returns the nodes nearest to a node, or to the top without an id, with the phases of their branches. There is nothing
+   * to view in an empty tree.
+   */
+  view(id: string | undefined, size: number): Promise<{ view: TreeView; phases: TreePhases } | undefined> {
     return this.#inTurn(async () => {
       const tree = await this.#readTree();
-      return tree.nodes.length === 0 ? undefined : tree.view(id, size);
+      return tree.nodes.length === 0 ? undefined : { view: tree.view(id, size), phases: new TreePhases(tree) };
     });
   }
 
-  /** Returns the document of a node, its parent, and the nodes that it leads to. */
-  load(id: string): Promise<TreeDocument> {
+  /** Returns the document of a node in a framing, the node, its parent, the nodes that it leads to, and the phase of its branch. */
+  load(id: string, framing: TreeFraming): Promise<TreeDocument> {
     return this.#inTurn(async () => {
       const tree = await this.#readTree();
-      return { markdown: await this.#readDocument(tree.get(id)), parent: tree.parentOf(id), children: tree.childrenOf(id) };
+      const node = tree.get(id);
+      const { filepath } = node.node.framing[framing] ?? {};
+      return {
+        node,
+        markdown: filepath === undefined ? undefined : await readFile(this.#path(filepath), 'utf8'),
+        parent: tree.parentOf(id),
+        children: tree.childrenOf(id),
+        phase: new TreePhases(tree).of(id),
+      };
     });
   }
 
   /**
-   * Adds a node for the outline and one for each node below it, none with a document yet, and returns them all. Without a
-   * parent, the outline is at the top.
+   * Adds a node for the outline and one for each node below it, each with research prose and no document yet, and returns
+   * them all with the phases of their branch. Without a parent, the outline is at the top.
    */
-  extend(parentId: string | undefined, outline: TreeOutline): Promise<TreeView> {
+  extend(parentId: string | undefined, outline: TreeOutline): Promise<{ view: TreeView; phases: TreePhases }> {
     return this.#inTurn(async () => {
       const added: TreeNode[] = [];
       const add = (tree: Tree, { prose, children = [] }: TreeOutline, parent: string | undefined): Tree => {
-        const leaf: TreeNode = { prose, node: { id: this.#createId(tree), 'leads-to': [] } };
+        const leaf: TreeNode = { node: { id: this.#createId(tree), 'leads-to': [], framing: { research: { prose } } } };
         added.push(leaf);
         return children.reduce((below, child) => add(below, child, leaf.node.id), tree.extend(leaf, parent));
       };
       const tree = add(await this.#readTree(), outline, parentId);
       await this.#writeTree(tree);
-      return tree.view(added[0]!.node.id, added.length);
+      return { view: tree.view(added[0]!.node.id, added.length), phases: new TreePhases(tree) };
     });
   }
 
-  /** Writes the prose of a node, its document, or both. */
-  write(id: string, prose: string | undefined, markdown: string | undefined): Promise<void> {
+  /**
+   * Writes the prose of a node in a framing, or its document there, never both at once: the prose of a whole branch comes
+   * before any of its documents. Refuses what the phase of the branch does not allow yet.
+   */
+  write(id: string, framing: TreeFraming, prose: string | undefined, markdown: string | undefined): Promise<void> {
     return this.#inTurn(async () => {
-      let tree = await this.#readTree();
-      const { filepath = `${id}.md` } = tree.get(id).node;
-      if (prose !== undefined) tree = tree.describe(id, prose);
-      if (markdown !== undefined) {
-        this.#checkLength(markdown);
-        // The document comes first: after a sudden stop, no node names one that is not there.
-        await this.#write(filepath, markdown);
-        tree = tree.document(id, filepath);
+      if ((prose === undefined) === (markdown === undefined)) {
+        throw new Refusal('Give either prose or markdown: they are written in separate calls.');
       }
-      await this.#writeTree(tree);
+      const tree = await this.#readTree();
+      const phases = new TreePhases(tree);
+      if (prose !== undefined) {
+        phases.checkProse(id, framing);
+        await this.#writeTree(tree.describe(id, framing, prose));
+        return;
+      }
+      phases.checkMarkdown(id, framing);
+      this.#checkLength(markdown!);
+      const { filepath = `${id}.${framing}.md` } = tree.get(id).node.framing[framing] ?? {};
+      // The document comes first: after a sudden stop, no node names one that is not there.
+      await this.#write(filepath, markdown!);
+      await this.#writeTree(tree.document(id, framing, filepath));
     });
   }
 
-  /** Replaces one piece of text in the document of a node. Refuses if it is not clear which piece. */
-  edit(id: string, old: string, replacement: string): Promise<void> {
+  /** Replaces one piece of text in the document of a node in a framing. Refuses if it is not clear which piece. */
+  edit(id: string, framing: TreeFraming, old: string, replacement: string): Promise<void> {
     return this.#inTurn(async () => {
-      const { filepath } = (await this.#readTree()).get(id).node;
-      if (filepath === undefined) throw new Refusal('This node has no document yet. Write it with write.');
+      const tree = await this.#readTree();
+      const { filepath } = tree.get(id).node.framing[framing] ?? {};
+      if (filepath === undefined) throw new Refusal(`This node has no ${framing} document yet. Write it with write.`);
+      new TreePhases(tree).checkMarkdown(id, framing);
       const markdown = await readFile(this.#path(filepath), 'utf8');
       const start = markdown.indexOf(old);
       if (start === -1) throw new Refusal('The old text is not in the document. Call navigate for what is in it.');
@@ -95,14 +119,14 @@ export class TreeStore {
     return this.#inTurn(async () => this.#writeTree((await this.#readTree()).move(id, parentId)));
   }
 
-  /** Deletes a leaf with its document, if it has one. */
+  /** Deletes a leaf with its documents. */
   delete(id: string): Promise<void> {
     return this.#inTurn(async () => {
       const tree = await this.#readTree();
-      const { filepath } = tree.get(id).node;
-      // The document goes last, for the same reason that it comes first in write.
+      const filepaths = Object.values(tree.get(id).node.framing).flatMap((frame) => frame?.filepath ?? []);
+      // The documents go last, for the same reason that they come first in write.
       await this.#writeTree(tree.delete(id));
-      if (filepath !== undefined) await rm(this.#path(filepath), { force: true });
+      for (const filepath of filepaths) await rm(this.#path(filepath), { force: true });
     });
   }
 
@@ -119,10 +143,6 @@ export class TreeStore {
     let id: string;
     do id = `n${randomInt(36 ** 4).toString(36).padStart(4, '0')}`; while (taken.has(id));
     return id;
-  }
-
-  async #readDocument({ node: { filepath } }: TreeNode): Promise<string | undefined> {
-    return filepath === undefined ? undefined : readFile(this.#path(filepath), 'utf8');
   }
 
   async #readTree(): Promise<Tree> {

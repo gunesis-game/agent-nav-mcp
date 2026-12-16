@@ -1,4 +1,5 @@
 import { Refusal } from './refusal.ts';
+import type { TreeFraming } from './tree-framing.ts';
 import type { TreeNode } from './tree-node.ts';
 import type { TreeView } from './tree-view.ts';
 
@@ -7,11 +8,15 @@ import type { TreeView } from './tree-view.ts';
  * subjects with nothing in common need no node that covers them all. Refuses anything else.
  */
 export class Tree {
+  /** In the order in which each builds on the one before. */
+  static readonly framings: readonly TreeFraming[] = ['research', 'system', 'components', 'engineering'];
+
   readonly #nodes: ReadonlyMap<string, TreeNode>;
 
   constructor(nodes: readonly TreeNode[]) {
     this.#nodes = new Map(nodes.map((node) => [node.node.id, node]));
     if (this.#nodes.size !== nodes.length) throw new Error('Two nodes have the same id');
+    for (const node of nodes) this.#checkFramings(node);
     // With one parent each, the only nodes that are not below the top are those in a circle.
     if (this.#below(undefined).length !== nodes.length) throw new Error('Nodes lead to each other in a circle');
   }
@@ -34,6 +39,18 @@ export class Tree {
 
   childrenOf(id: string): TreeNode[] {
     return this.#children(this.get(id));
+  }
+
+  /** The node at the top of the branch that a node is in, which can be the node itself. */
+  topOf(id: string): TreeNode {
+    let top = this.get(id);
+    for (let parent = this.parentOf(id); parent !== undefined; parent = this.parentOf(parent.node.id)) top = parent;
+    return top;
+  }
+
+  /** A node and every node below it. */
+  branchOf(id: string): TreeNode[] {
+    return this.#below(this.get(id));
   }
 
   /** Returns the nodes nearest to a node, or to the top without an id: level by level, up to a size that counts the node itself. */
@@ -75,16 +92,16 @@ export class Tree {
     return new Tree([...nodes.filter((node) => node.node.id !== id), ...nodes.filter((node) => node.node.id === id)]);
   }
 
-  /** Returns a tree where a node has other prose. */
-  describe(id: string, prose: string): Tree {
-    const described = this.get(id);
-    return new Tree(this.nodes.map((node) => node === described ? { ...node, prose } : node));
+  /** Returns a tree where a node has other prose for a framing, or a framing more. */
+  describe(id: string, framing: TreeFraming, prose: string): Tree {
+    return this.#frame(id, framing, { ...this.get(id).node.framing[framing], prose });
   }
 
-  /** Returns a tree where a node names the path of its document. */
-  document(id: string, filepath: string): Tree {
-    const documented = this.get(id);
-    return new Tree(this.nodes.map((node) => node === documented ? { ...node, node: { ...node.node, filepath } } : node));
+  /** Returns a tree where a node names the path of its document for a framing. */
+  document(id: string, framing: TreeFraming, filepath: string): Tree {
+    const frame = this.get(id).node.framing[framing];
+    if (frame === undefined) throw new Error(`Node ${id} has no ${framing} framing to document`);
+    return this.#frame(id, framing, { ...frame, filepath });
   }
 
   /** Returns a tree without a leaf. Without its last node, the tree is empty. */
@@ -93,6 +110,30 @@ export class Tree {
     if (deleted.node['leads-to'].length > 0) throw new Refusal('There are nodes below this one. Move or delete them first.');
     return new Tree(this.nodes.filter((node) => node !== deleted)
       .map((node) => this.#leadingTo(node, node.node['leads-to'].filter((child) => child !== id))));
+  }
+
+  #frame(id: string, framing: TreeFraming, frame: { prose: string; filepath?: string }): Tree {
+    const framed = this.get(id);
+    return new Tree(this.nodes.map((node) => node === framed
+      ? { node: { ...node.node, framing: { ...node.node.framing, [framing]: frame } } }
+      : node));
+  }
+
+  /** Every node has research, and a framing only after the document of the one before it. */
+  #checkFramings({ node: { id, framing } }: TreeNode): void {
+    if (typeof framing !== 'object' || framing === null) throw new Error(`Node ${id} has no framings`);
+    const unknown = Object.keys(framing).find((key) => !(Tree.framings as readonly string[]).includes(key));
+    if (unknown !== undefined) throw new Error(`Node ${id} has the unknown framing ${unknown}`);
+    Tree.framings.forEach((each, index) => {
+      const frame = framing[each];
+      if (frame === undefined) {
+        if (index === 0) throw new Error(`Node ${id} has no research framing`);
+        return;
+      }
+      if (typeof frame.prose !== 'string' || frame.prose.trim() === '') throw new Error(`Node ${id} has no prose for ${each}`);
+      const before = Tree.framings[index - 1];
+      if (before !== undefined && framing[before]?.filepath === undefined) throw new Error(`Node ${id} has ${each} before a ${before} document`);
+    });
   }
 
   #viewOf(node: TreeNode | undefined, shown: ReadonlySet<TreeNode>): TreeView {

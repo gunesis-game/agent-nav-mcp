@@ -4,13 +4,15 @@ import { Refusal } from '../src/refusal.ts';
 import type { TreeNode } from '../src/tree-node.ts';
 import { Tree } from '../src/tree.ts';
 
-const node = (id: string, ...leadsTo: string[]): TreeNode => ({ prose: `about ${id}`, node: { id, filepath: `${id}.md`, 'leads-to': leadsTo } });
+const node = (id: string, ...leadsTo: string[]): TreeNode => ({
+  node: { id, 'leads-to': leadsTo, framing: { research: { prose: `about ${id}`, filepath: `${id}.research.md` } } },
+});
 
 test('keeps the nodes in the given order, and finds them by id', () => {
   const tree = new Tree([node('b'), node('a', 'c', 'b'), node('c')]);
 
   assert.deepEqual(tree.nodes.map((each) => each.node.id), ['b', 'a', 'c']);
-  assert.equal(tree.get('b').prose, 'about b');
+  assert.equal(tree.get('b').node.framing.research?.prose, 'about b');
   assert.throws(() => tree.get('d'), Refusal);
 });
 
@@ -74,11 +76,24 @@ test('moves a node with everything below it to the top, after the other nodes th
   assert.deepEqual(tree.move('a', undefined).nodes, [node('b', 'c'), node('c'), node('d'), node('a', 'b')]);
 });
 
-test('describes one node with other prose', () => {
-  const tree = new Tree([node('a', 'b'), node('b')]).describe('b', 'new');
+test('describes one node with other prose in a framing, or with a framing more, and documents it', () => {
+  const tree = new Tree([node('a', 'b'), node('b')]);
+  const research = { prose: 'new', filepath: 'b.research.md' };
 
-  assert.deepEqual(tree.nodes, [node('a', 'b'), { ...node('b'), prose: 'new' }]);
-  assert.throws(() => tree.describe('x', 'new'), Refusal);
+  assert.deepEqual(tree.describe('b', 'research', 'new').nodes, [node('a', 'b'), { node: { ...node('b').node, framing: { research } } }]);
+  const system = tree.describe('b', 'system', 'whole');
+  assert.deepEqual(system.get('b').node.framing.system, { prose: 'whole' });
+  assert.deepEqual(system.document('b', 'system', 'b.system.md').get('b').node.framing.system, { prose: 'whole', filepath: 'b.system.md' });
+  assert.throws(() => tree.document('b', 'system', 'b.system.md'), /no system framing/);
+  assert.throws(() => tree.describe('x', 'research', 'new'), Refusal);
+});
+
+test('finds the top of the branch that a node is in, and every node of a branch', () => {
+  const tree = new Tree([node('a', 'b'), node('b', 'c'), node('c'), node('d')]);
+
+  assert.equal(tree.topOf('c'), tree.get('a'));
+  assert.equal(tree.topOf('d'), tree.get('d'));
+  assert.deepEqual(tree.branchOf('b'), [tree.get('b'), tree.get('c')]);
 });
 
 test('deletes a leaf, up to the last node, but no node that leads to others', () => {
@@ -107,6 +122,12 @@ for (const [what, nodes, message] of [
   ['a child that does not exist', [node('a', 'b')], /does not exist/],
   ['a node with two parents', [node('a', 'b', 'c'), node('b', 'c'), node('c')], /More than one node leads to c/],
   ['a circle', [node('a'), node('b', 'c'), node('c', 'b')], /circle/],
+  ['a node without framings', [{ node: { id: 'a', 'leads-to': [] } } as unknown as TreeNode], /no framings/],
+  ['a node without research', [{ node: { id: 'a', 'leads-to': [], framing: {} } }], /no research framing/],
+  ['a framing that does not exist', [{ node: { ...node('a').node, framing: { ...node('a').node.framing, design: { prose: 'x' } } } } as TreeNode], /unknown framing design/],
+  ['a framing without prose', [{ node: { ...node('a').node, framing: { research: { prose: ' ' } } } }], /no prose for research/],
+  ['a framing before the document of the one before it', [{ node: { ...node('a').node, framing: { research: { prose: 'x' }, system: { prose: 'y' } } } }], /system before a research document/],
+  ['a framing that skips one', [{ node: { ...node('a').node, framing: { ...node('a').node.framing, components: { prose: 'y' } } } }], /components before a system document/],
 ] as const) {
   test(`refuses ${what}`, () => {
     assert.throws(() => new Tree(nodes), message);
