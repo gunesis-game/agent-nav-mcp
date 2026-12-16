@@ -11,6 +11,10 @@ export interface TreeNode {
       readonly prose: string;
       /** The path of its markdown document, relative to the folder of the tree. None until the document is written. */
       readonly filepath?: string;
+      /** Since a change reopened its complete branch, until its prose is given again: what is new can change it. */
+      readonly unchecked?: true;
+      /** Since its prose changed, until its document is written again to cover what the prose says now. */
+      readonly outdated?: true;
     }>>>;
   };
 }

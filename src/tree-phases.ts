@@ -1,5 +1,6 @@
 import { Refusal } from './refusal.ts';
 import type { TreeFraming } from './tree-framing.ts';
+import type { TreeNode } from './tree-node.ts';
 import type { TreeOutline } from './tree-outline.ts';
 import type { TreePhase } from './tree-phase.ts';
 import { Tree } from './tree.ts';
@@ -7,7 +8,9 @@ import { Tree } from './tree.ts';
 /**
  * The phases of the top branches of a tree. A branch goes through the framings in their order: for each, first its
  * prose on every node, then its document on every node. This refuses work in a framing that the branch has not come to,
- * so that an AI works in each framing with the whole branch before it, and no node misses a framing that it reads.
+ * so that an AI works in each framing with the whole branch before it, and no node misses a framing that it reads. A change
+ * to a branch with every framing written reopens it: it goes through the framings again, and in each its prose is checked
+ * on every node before any document, because what is new can change what the branch says and how it is divided.
  */
 export class TreePhases {
   readonly #tree: Tree;
@@ -16,19 +19,36 @@ export class TreePhases {
     this.#tree = tree;
   }
 
-  /** The phase of the top branch that a node is in. Nodes added there take it back to write their documents, and nodes moved there can take it further back. */
+  /**
+   * The phase of the top branch that a node is in. Nodes added there take it back to write their documents, nodes moved
+   * there can take it further back, and prose to check takes it back to outline. Prose counts once it is checked, and a
+   * document once it is up to date with the prose.
+   */
   of(id: string): TreePhase {
     const top = this.#tree.topOf(id);
     const branch = this.#tree.branchOf(top.node.id);
     const total = branch.length;
-    const outlined = Tree.framings.filter((framing) => branch.every((node) => node.node.framing[framing] !== undefined));
+    const reviewing = branch.some((node) => Object.values(node.node.framing).some((frame) => frame?.unchecked));
+    const outlined = Tree.framings.filter((framing) => branch.every((node) => TreePhases.#outlined(node, framing)));
     for (const framing of Tree.framings) {
-      const prose = branch.filter((node) => node.node.framing[framing] !== undefined).length;
-      if (prose < total) return { top, framing, step: 'outline', remaining: total - prose, total, outlined };
-      const written = branch.filter((node) => node.node.framing[framing]?.filepath !== undefined).length;
-      if (written < total) return { top, framing, step: 'write', remaining: total - written, total, outlined };
+      const prose = branch.filter((node) => TreePhases.#outlined(node, framing)).length;
+      if (prose < total) return { top, framing, step: 'outline', remaining: total - prose, total, outlined, reviewing };
+      const written = branch.filter((node) => {
+        const frame = node.node.framing[framing]!;
+        return frame.filepath !== undefined && !frame.outdated;
+      }).length;
+      if (written < total) return { top, framing, step: 'write', remaining: total - written, total, outlined, reviewing };
     }
-    return { top, framing: undefined, step: 'write', remaining: 0, total, outlined };
+    return { top, framing: undefined, step: 'write', remaining: 0, total, outlined, reviewing };
+  }
+
+  /**
+   * Opens a branch with every framing written again before a change to it, so that the change starts a review of the whole
+   * branch. Returns the tree as it is when the branch is open already.
+   */
+  static reopen(tree: Tree, id: string): Tree {
+    const top = tree.topOf(id).node.id;
+    return new TreePhases(tree).of(top).framing === undefined ? tree.reopen(top) : tree;
   }
 
   /**
@@ -41,11 +61,23 @@ export class TreePhases {
   };
 
   /** What the phase is, and what to do in it. */
-  static explain({ top, framing, step, remaining, total, outlined }: TreePhase): string {
+  static explain({ top, framing, step, remaining, total, outlined, reviewing }: TreePhase): string {
     const branch = `The top branch [${top.node.id}]`;
-    if (framing === undefined) return `${branch} has every framing written.`;
+    if (framing === undefined) {
+      return `${branch} has every framing written. A change to it reopens it for a review, because what is new can change what `
+        + 'the whole branch says and how it is divided: then it goes through the framings again, and in each its prose is '
+        + 'checked on every node before any document is written.';
+    }
     const parts = TreePhases.#parts[framing];
     const grow = parts === undefined ? '' : ` ${parts}: add it with extend before writing about it, never squeeze it into an existing node.`;
+    if (step === 'outline' && reviewing) {
+      return `${branch} is in the ${framing} phase, reviewing: ${remaining} of ${total} nodes still need their ${framing} prose `
+        + 'checked. Check each node against all that is known now, the new facts included, before you write any document. '
+        + 'Where the subject of the branch or of a node has changed, move, delete and extend nodes first, so that every node '
+        + 'has one subject and belongs to its parent. Then give each node its prose again with write, a parent after all its '
+        + 'children: the same prose keeps its document, and other prose means that the document is written again.'
+        + grow;
+    }
     if (step === 'outline') {
       return `${branch} is in the ${framing} phase, outlining: ${remaining} of ${total} nodes still need ${framing} prose. `
         + `Give it to each with write, a parent after all its children.${grow}`;
@@ -54,24 +86,27 @@ export class TreePhases {
     const back = last === undefined || Tree.framings.indexOf(last) <= Tree.framings.indexOf(framing) ? ''
       : ` These are documents of nodes added later: write them framing by framing up to ${last}, which every node has prose in `
         + 'already, then go on with the work that you came to do.';
+    const again = reviewing ? ' Rewrite the documents whose prose changed in the review: read the old one with navigate first, '
+      + 'and say what is true now, with no note of what changed.' : '';
     return `${branch} is in the ${framing} phase, writing: ${remaining} of ${total} nodes still need a ${framing} document. `
-      + `Write each with write, one at a time.${back}${grow}`;
+      + `Write each with write, one at a time.${again}${back}${grow}`;
   }
 
   /**
-   * Prose for a framing that a node has can be replaced up to the phase of its branch. A framing that it does not have
-   * yet comes only while the branch outlines it, after all the children of the node have it.
+   * Checked prose for a framing that a node has can be replaced up to the phase of its branch. Prose that it does not have
+   * yet, or has to check, comes only while the branch outlines that framing, after all the children of the node have it.
    */
   checkProse(id: string, framing: TreeFraming): void {
     const phase = this.of(id);
-    if (this.#tree.get(id).node.framing[framing] !== undefined) {
+    const frame = this.#tree.get(id).node.framing[framing];
+    if (frame !== undefined && !frame.unchecked) {
       if (this.#after(framing, phase)) this.#refuse(phase, framing);
       return;
     }
     if (phase.framing !== framing || phase.step !== 'outline') this.#refuse(phase, framing);
-    const waiting = this.#tree.childrenOf(id).filter((child) => child.node.framing[framing] === undefined);
+    const waiting = this.#tree.childrenOf(id).filter((child) => !TreePhases.#outlined(child, framing));
     if (waiting.length === 0) return;
-    throw new Refusal(`First give ${framing} prose to the nodes below this one that lack it: `
+    throw new Refusal(`First give ${framing} prose to the nodes below this one that lack it${phase.reviewing ? ' or have it to check' : ''}: `
       + `${waiting.map((child) => `[${child.node.id}]`).join(', ')}. A parent comes after all its children.`);
   }
 
@@ -101,10 +136,18 @@ export class TreePhases {
   /**
    * The framings that a node added below a parent needs prose in: every framing that all nodes of its top branch have, so
    * that the branch need not go back to outline them, and no later one. They follow the prose and not the phase, so that
-   * they stay the same while the documents of nodes added before lag behind. At the top, a new branch starts with research.
+   * they stay the same while the documents of nodes added before lag behind. At the top, a new branch starts with research,
+   * and so does a node added while a review checks the research prose.
    */
   #framingsBelow(parentId: string | undefined): readonly TreeFraming[] {
-    return parentId === undefined ? ['research'] : this.of(parentId).outlined;
+    const outlined = parentId === undefined ? [] : this.of(parentId).outlined;
+    return outlined.length === 0 ? ['research'] : outlined;
+  }
+
+  /** The node has prose in the framing, and need not check it. */
+  static #outlined({ node }: TreeNode, framing: TreeFraming): boolean {
+    const frame = node.framing[framing];
+    return frame !== undefined && !frame.unchecked;
   }
 
   #after(framing: TreeFraming, { framing: current }: TreePhase): boolean {

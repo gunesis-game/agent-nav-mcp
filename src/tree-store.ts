@@ -66,7 +66,7 @@ export class TreeStore {
         added.push(leaf);
         return children.reduce((below, child) => add(below, child, leaf.node.id), tree.extend(leaf, parent));
       };
-      const before = await this.#readTree();
+      const before = this.#reopened(await this.#readTree(), [parentId]);
       new TreePhases(before).checkOutline(parentId, outline);
       const tree = add(before, outline, parentId);
       await this.#writeTree(tree);
@@ -83,7 +83,7 @@ export class TreeStore {
       if ((prose === undefined) === (markdown === undefined)) {
         throw new Refusal('Give either prose or markdown: they are written in separate calls.');
       }
-      const tree = await this.#readTree();
+      const tree = this.#reopened(await this.#readTree(), [id]);
       const phases = new TreePhases(tree);
       if (prose !== undefined) {
         phases.checkProse(id, framing);
@@ -99,10 +99,13 @@ export class TreeStore {
     });
   }
 
-  /** Replaces one piece of text in the document of a node in a framing. Refuses if it is not clear which piece. */
+  /**
+   * Replaces one piece of text in the document of a node in a framing, which brings it up to date with the prose. Refuses
+   * if it is not clear which piece.
+   */
   edit(id: string, framing: TreeFraming, old: string, replacement: string): Promise<void> {
     return this.#inTurn(async () => {
-      const tree = await this.#readTree();
+      const tree = this.#reopened(await this.#readTree(), [id]);
       const { filepath } = tree.get(id).node.framing[framing] ?? {};
       if (filepath === undefined) throw new Refusal(`This node has no ${framing} document yet. Write it with write.`);
       new TreePhases(tree).checkMarkdown(id, framing);
@@ -114,23 +117,33 @@ export class TreeStore {
       if (edited.trim() === '') throw new Refusal('This would leave the document empty.');
       this.#checkLength(edited);
       await this.#write(filepath, edited);
+      // Also keeps a branch that this reopened.
+      await this.#writeTree(tree.document(id, framing, filepath));
     });
   }
 
   /** Gives a node, with everything below it, another parent, or puts it at the top without one. */
   move(id: string, parentId: string | undefined): Promise<void> {
-    return this.#inTurn(async () => this.#writeTree((await this.#readTree()).move(id, parentId)));
+    return this.#inTurn(async () => this.#writeTree(this.#reopened(await this.#readTree(), [id, parentId]).move(id, parentId)));
   }
 
   /** Deletes a leaf with its documents. */
   delete(id: string): Promise<void> {
     return this.#inTurn(async () => {
-      const tree = await this.#readTree();
+      const tree = this.#reopened(await this.#readTree(), [id]);
       const filepaths = Object.values(tree.get(id).node.framing).flatMap((frame) => frame?.filepath ?? []);
       // The documents go last, for the same reason that they come first in write.
       await this.#writeTree(tree.delete(id));
       for (const filepath of filepaths) await rm(this.#path(filepath), { force: true });
     });
+  }
+
+  /**
+   * Reopens each branch with every framing written that a change is about to touch, by the id of a node in it, so that the
+   * change is checked against the review that it starts. It is kept with the change, and a refused change keeps nothing.
+   */
+  #reopened(tree: Tree, ids: readonly (string | undefined)[]): Tree {
+    return ids.reduce((each, id) => id === undefined ? each : TreePhases.reopen(each, id), tree);
   }
 
   #checkLength(markdown: string): void {

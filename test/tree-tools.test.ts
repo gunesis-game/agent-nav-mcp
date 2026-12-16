@@ -281,6 +281,43 @@ test('extend gives new nodes prose in every framing that all nodes of their bran
   assert.match(top.text, /^A new branch at the top starts with research alone\. Give each node of the outline prose in exactly research\./);
 });
 
+test('the first change to a branch with every framing written reopens it, and the review checks every node before any document', async (t) => {
+  const { call, extend, read, index } = await start(t);
+  const root = await extend('plants');
+  for (const framing of ['system', 'components', 'engineering']) {
+    assert.equal((await call('write', { id: root, framing, prose: `${framing} of plants` })).text, 'Done.');
+    assert.equal((await call('write', { id: root, framing, markdown: `# ${framing} of plants\n` })).text, 'Done.');
+  }
+  const complete = (await index()).around;
+  assert.match(complete!, /has every framing written\. A change to it reopens it for a review/);
+
+  const all = { research: 'roots', system: 'r', components: 'c', engineering: 'e' };
+  const refused = await call('extend', { parent: root, outline: { prose: all } });
+  assert.equal(refused.isError, true);
+  assert.match(refused.text, new RegExp(`^The top branch \\[${root}\\] is in the research phase, reviewing: 1 of 1 nodes still need their research prose checked\\. .+ Give each node of the outline prose in exactly research\\. `));
+  assert.equal((await index()).around, complete);
+
+  const added = await call('extend', { parent: root, outline: { prose: { research: 'roots' } } });
+  assert.equal(added.isError, false, added.text);
+  const child = added.text.match(/^\[(\w+)\]/)![1]!;
+  assert.match(added.around!, /reviewing: 1 of 2 nodes still need their research prose checked\./);
+  assert.match((await call('navigate', { id: root, framing: 'system' })).around!,
+    /Framings of this node: research \(prose to check\), system \(prose to check\), components \(prose to check\), engineering \(prose to check\)/);
+  assert.equal((await call('write', { id: root, framing: 'system', prose: 'too soon' })).isError, true);
+
+  assert.equal((await call('write', { id: root, framing: 'research', prose: 'plants and their roots' })).text, 'Done.');
+  const rewrite = await call('index');
+  assert.match(rewrite.text, /research: plants and their roots \(document to rewrite\) \| system: system of plants \(prose to check\)/);
+  assert.match(rewrite.around!, /research phase, writing: 2 of 2 nodes still need a research document\. .+ Rewrite the documents whose prose changed in the review/);
+  assert.equal(await read(root), '# plants\n');
+  assert.equal((await call('edit', { id: root, framing: 'research', old: 'plants', new: 'plants and their roots' })).text, 'Done.');
+  assert.equal((await call('write', { id: child, framing: 'research', markdown: '# roots\n' })).text, 'Done.');
+  assert.match((await index()).around!, /system phase, reviewing: 2 of 2 nodes still need their system prose checked\./);
+  assert.equal((await call('write', { id: child, framing: 'system', prose: 'roots as a whole' })).text, 'Done.');
+  assert.equal((await call('write', { id: root, framing: 'system', prose: 'system of plants' })).text, 'Done.');
+  assert.match((await index()).around!, /system phase, writing: 1 of 2 nodes still need a system document\./);
+});
+
 test('write replaces the document of one node, and nothing else', async (t) => {
   const { extend, read, call, index } = await start(t);
   const root = await extend('everything');

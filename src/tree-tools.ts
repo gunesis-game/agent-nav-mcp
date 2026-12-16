@@ -41,6 +41,7 @@ export class TreeTools {
     ...Tree.framings.map((framing) => `- ${framing}: ${TreeTools.framings[framing]}`),
     'Work in one framing at a time, and read and write from its perspective only. Say in each framing only what the other framings of the node do not say.',
     'A top branch, a node at the top with everything below it, goes through the framings in phases: for each, first its prose on every node, a parent after all its children, then its document on every node. The server refuses work in a framing that the branch has not come to, and index and navigate say which phase it is in. New nodes from extend have prose in every framing that all nodes of the branch have prose in, so the branch only goes back to write their documents, framing by framing, and the next nodes to add need the same framings. That way back is a step towards the work that you came to do: go on with it once those documents are written, and check with index before you say that it is done. Add a node with extend whenever a framing finds a part with a subject of its own, such as a component, also late in the phases: never squeeze it into an existing node. Nodes that move brings in take the branch back to the phase that they are in: work there in that framing again, in the context of the branch. Go on to the next framing only when the user or the work asks for it.',
+    'A branch with every framing written is not closed: what is new, such as a finding that changes an earlier conclusion, can change what any of its nodes says and how the branch is divided. So the first change to it reopens it for a review, and it goes through the framings again. In each framing, check every node against all that is known now before you write any document: move, delete and extend nodes where the subject has changed, then give each node its prose again, the same to keep its document, or new prose, after which its document is written again. Documents say what is true now: revise them where the new facts change them, never add a note of what changed or a pointer to the node that has the new facts.',
     'To read, choose the framing that the prompt asks for, call index with it, go to the node that matches best with navigate, and stop when you have what you need. Before you write, look for a node that covers the subject already, and improve that one. For what is new, first lay out the whole outline with extend: a node for each subject and for each of its parts, with prose in each framing that all nodes of the branch have. Then write the documents of each node with write, one node at a time.',
   ].join('\n');
 
@@ -119,9 +120,10 @@ export class TreeTools {
     server.registerTool('extend', {
       title: 'Extend',
       description: 'Adds an outline below a parent: a node, and nodes below it, each with prose in every framing that all nodes '
-        + 'of the top branch of the parent have prose in, and none with a document yet. At the top, a new branch has research '
-        + 'alone. Call index or navigate for the phase first. Returns the new nodes with their ids, and the phase of their top '
-        + 'branch: it goes back to write the documents of the new nodes, framing by framing, and nodes added after them need '
+        + 'of the top branch of the parent have checked prose in, and none with a document yet. At the top, a new branch has '
+        + 'research alone, and so do nodes added to a branch with every framing written, because that reopens it for a review '
+        + 'that checks its prose again from research on. Call index or navigate for the phase first. Returns the new nodes '
+        + 'with their ids, and the phase of their top branch: it goes back to write the documents of the new nodes, framing by framing, and nodes added after them need '
         + 'the same framings as they did. '
         + 'Use it in every phase: when a framing finds a part with a subject of its own, such as a component, it gets a node. '
         + 'Lay out all that you came to write first, with a node for each part '
@@ -146,9 +148,9 @@ export class TreeTools {
             properties: {
               prose: {
                 type: 'object',
-                description: 'The prose of the node in each framing that all nodes of the top branch have, as extend says: in '
-                  + 'all four once the branch has every framing written, and in research alone at the top. The server refuses '
-                  + 'fewer or more framings.',
+                description: 'The prose of the node in each framing that all nodes of the top branch have checked, as extend '
+                  + 'says: in research alone at the top, and in a branch with every framing written, which this reopens for a '
+                  + 'review. The server refuses fewer or more framings.',
                 properties: Object.fromEntries(Tree.framings.map((each) => [each, prose])),
                 required: ['research'],
                 additionalProperties: false,
@@ -179,7 +181,8 @@ export class TreeTools {
       title: 'Edit',
       description: 'Replaces one piece of text in the markdown document of a node in a framing. Use this for a small '
         + 'change, and write for a new document. Call navigate first for the exact text. If the prose no longer says what '
-        + 'the document covers after this, replace it with write. Refused in a framing that the top branch has not come to.',
+        + 'the document covers after this, replace it with write. Refused in a framing that the top branch has not come to. The '
+        + 'first change to a branch with every framing written reopens it for a review: see write.',
       inputSchema: fromJsonSchema<{ id: string; framing: TreeFraming; old: string; new: string }>({
         type: 'object',
         properties: {
@@ -200,7 +203,9 @@ export class TreeTools {
         + 'node, a parent after all its children; once every node has it, write the document of each, one node at a '
         + 'time. Call navigate for the node in the framing first, also when it has no document yet: it gives the prose of '
         + 'the nodes below, which the document leaves out, and the phase. Replace the prose when it no longer says what '
-        + 'the document covers. The server refuses a framing that the branch has not come to, and says what comes first.',
+        + 'the document covers. While a review checks a framing, give each node its prose there again: the same keeps its '
+        + 'document, and other prose means that it is written again. The server refuses a framing that the branch has not '
+        + 'come to, and says what comes first. The first change to a branch with every framing written reopens it for that review.',
       inputSchema: fromJsonSchema<{ id: string; framing: TreeFraming; prose?: string; markdown?: string }>({
         type: 'object',
         properties: { id, framing, prose, markdown },
@@ -216,7 +221,8 @@ export class TreeTools {
         + 'a node does not truly belong to its parent, by the rule in extend, or belongs to a more specific node. When '
         + 'nodes at the top turn out to share a subject, extend a node at the top for that subject, and move them below '
         + 'it. Read the nodes with navigate first. A node cannot move below itself. A node that is further back in the '
-        + 'framings takes the top branch that it moves to back to its phase.',
+        + 'framings takes the top branch that it moves to back to its phase. Moving out of or into a branch with every framing '
+        + 'written reopens it for a review: see write.',
       inputSchema: fromJsonSchema<{ id: string; parent?: string }>({
         type: 'object',
         properties: { id, parent: { type: 'string', description: 'The id of the new parent. Leave it out only to put the node at the top, because its subject belongs to no node.' } },
@@ -228,7 +234,7 @@ export class TreeTools {
     server.registerTool('delete', {
       title: 'Delete',
       description: 'Deletes a node with the documents of all its framings, for good. Only for a node that leads to no others: move or delete '
-        + 'those first.',
+        + 'those first. Deleting from a branch with every framing written reopens it for a review: see write.',
       inputSchema: fromJsonSchema<{ id: string }>({
         type: 'object',
         properties: { id },
@@ -286,13 +292,21 @@ export class TreeTools {
     return [markdown ?? missing, around.join('\n')];
   }
 
-  /** The framings that a node has, in their order, and which of them have no document yet. */
+  /** The framings that a node has, in their order, and which of them have prose to check or no document up to date yet. */
   #framings({ node }: TreeNode): string {
     return Tree.framings.flatMap((framing) => {
       const frame = node.framing[framing];
-      if (frame === undefined) return [];
-      return [`${framing}${frame.filepath === undefined ? ' (no document yet)' : ''}`];
+      return frame === undefined ? [] : [`${framing}${TreeTools.#marks(frame)}`];
     }).join(', ');
+  }
+
+  /** What is still to do in a framing of a node, so that an AI sees it next to the prose. */
+  static #marks({ filepath, unchecked, outdated }: NonNullable<TreeNode['node']['framing'][TreeFraming]>): string {
+    const marks = [
+      ...(unchecked ? ['prose to check'] : []),
+      ...(filepath === undefined ? ['no document yet'] : outdated ? ['document to rewrite'] : []),
+    ];
+    return marks.length === 0 ? '' : ` (${marks.join(', ')})`;
   }
 
   /**
@@ -302,7 +316,7 @@ export class TreeTools {
   #line({ node }: TreeNode, framing: TreeFraming | undefined): string {
     const prose = (each: TreeFraming): string => {
       const frame = node.framing[each]!;
-      return `${frame.prose}${frame.filepath === undefined ? ' (no document yet)' : ''}`;
+      return `${frame.prose}${TreeTools.#marks(frame)}`;
     };
     if (framing === undefined) {
       return `[${node.id}] ${Tree.framings.filter((each) => node.framing[each] !== undefined).map((each) => `${each}: ${prose(each)}`).join(' | ')}`;

@@ -92,16 +92,33 @@ export class Tree {
     return new Tree([...nodes.filter((node) => node.node.id !== id), ...nodes.filter((node) => node.node.id === id)]);
   }
 
-  /** Returns a tree where a node has other prose for a framing, or a framing more. */
+  /**
+   * Returns a tree where a node has other prose for a framing, or a framing more. Prose to check is checked once it is
+   * given again. If it says something else then, the document has to be written again, because what is new changed what
+   * the node covers. Otherwise other prose follows its document, as after an edit.
+   */
   describe(id: string, framing: TreeFraming, prose: string): Tree {
-    return this.#frame(id, framing, { ...this.get(id).node.framing[framing], prose });
+    const { unchecked, outdated, ...frame } = this.get(id).node.framing[framing] ?? { prose };
+    const changed = outdated === true || (unchecked === true && frame.filepath !== undefined && frame.prose !== prose);
+    return this.#frame(id, framing, { ...frame, prose, ...(changed ? { outdated: true } : {}) });
   }
 
-  /** Returns a tree where a node names the path of its document for a framing. */
+  /** Returns a tree where a node names the path of its document for a framing, which is up to date with its prose. */
   document(id: string, framing: TreeFraming, filepath: string): Tree {
-    const frame = this.get(id).node.framing[framing];
-    if (frame === undefined) throw new Error(`Node ${id} has no ${framing} framing to document`);
-    return this.#frame(id, framing, { ...frame, filepath });
+    const { outdated, ...frame } = this.get(id).node.framing[framing] ?? {};
+    if (frame.prose === undefined) throw new Error(`Node ${id} has no ${framing} framing to document`);
+    return this.#frame(id, framing, { ...frame, prose: frame.prose, filepath });
+  }
+
+  /** Returns a tree where every framing of every node in the branch below a node at the top has to be checked again. */
+  reopen(topId: string): Tree {
+    const branch = new Set(this.branchOf(topId));
+    return new Tree(this.nodes.map((node) => !branch.has(node) ? node : {
+      node: {
+        ...node.node,
+        framing: Object.fromEntries(Object.entries(node.node.framing).map(([each, frame]) => [each, { ...frame, unchecked: true }])),
+      },
+    }));
   }
 
   /** Returns a tree without a leaf. Without its last node, the tree is empty. */
@@ -112,7 +129,7 @@ export class Tree {
       .map((node) => this.#leadingTo(node, node.node['leads-to'].filter((child) => child !== id))));
   }
 
-  #frame(id: string, framing: TreeFraming, frame: { prose: string; filepath?: string }): Tree {
+  #frame(id: string, framing: TreeFraming, frame: NonNullable<TreeNode['node']['framing'][TreeFraming]>): Tree {
     const framed = this.get(id);
     return new Tree(this.nodes.map((node) => node === framed
       ? { node: { ...node.node, framing: { ...node.node.framing, [framing]: frame } } }
@@ -131,6 +148,8 @@ export class Tree {
         return;
       }
       if (typeof frame.prose !== 'string' || frame.prose.trim() === '') throw new Error(`Node ${id} has no prose for ${each}`);
+      if (![undefined, true].includes(frame.unchecked) || ![undefined, true].includes(frame.outdated)) throw new Error(`Node ${id} has a mark for ${each} that is not true`);
+      if (frame.outdated && frame.filepath === undefined) throw new Error(`Node ${id} has an outdated ${each} document that is not there`);
       const before = Tree.framings[index - 1];
       if (before === undefined) return;
       if (framing[before] === undefined) throw new Error(`Node ${id} has ${each} before ${before}`);

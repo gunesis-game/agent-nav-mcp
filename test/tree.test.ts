@@ -88,6 +88,22 @@ test('describes one node with other prose in a framing, or with a framing more, 
   assert.throws(() => tree.describe('x', 'research', 'new'), Refusal);
 });
 
+test('reopens every framing of a branch for a review, where the same prose keeps the document and other prose outdates it', () => {
+  const tree = new Tree([node('a', 'b'), node('b'), node('c')]);
+  const reopened = tree.reopen('a');
+  const unchecked = (id: string) => ({ prose: `about ${id}`, filepath: `${id}.research.md`, unchecked: true });
+
+  assert.deepEqual(reopened.get('b').node.framing, { research: unchecked('b') });
+  assert.deepEqual(reopened.get('c'), tree.get('c'));
+  assert.deepEqual(reopened.describe('b', 'research', 'about b').get('b').node.framing.research, { prose: 'about b', filepath: 'b.research.md' });
+  const revised = reopened.describe('b', 'research', 'new');
+  assert.deepEqual(revised.get('b').node.framing.research, { prose: 'new', filepath: 'b.research.md', outdated: true });
+  assert.deepEqual(revised.describe('b', 'research', 'about b').get('b').node.framing.research, { prose: 'about b', filepath: 'b.research.md', outdated: true });
+  assert.deepEqual(revised.document('b', 'research', 'b.research.md').get('b').node.framing.research, { prose: 'new', filepath: 'b.research.md' });
+  assert.deepEqual(tree.describe('b', 'research', 'new').get('b').node.framing.research, { prose: 'new', filepath: 'b.research.md' });
+  assert.throws(() => new Tree([{ node: { id: 'a', 'leads-to': [], framing: { research: { prose: 'x', outdated: true } } } }]), /outdated research document that is not there/);
+});
+
 test('takes the prose of later framings before their documents, as extend gives it', () => {
   const framing = { research: { prose: 'x' }, system: { prose: 'y' }, components: { prose: 'z' } };
   assert.deepEqual(new Tree([{ node: { id: 'a', 'leads-to': [], framing } }]).get('a').node.framing, framing);
