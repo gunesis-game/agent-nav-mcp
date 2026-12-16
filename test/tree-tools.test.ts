@@ -83,13 +83,27 @@ test('index shows no more nodes than the size, says where there are more or that
   });
   assert.deepEqual(await call('index', { size: 4 }), {
     text: `[${root}] everything\n  [${animals}] what moves\n    [${cat}] what purrs\n  [${plants}] what grows`,
-    around: `Every node below [${root}] is shown.`,
+    around: 'Every node is shown.',
     isError: false,
   });
   assert.deepEqual(await call('index', { id: animals }), {
     text: `[${animals}] what moves\n  [${cat}] what purrs`,
     around: `Every node below [${animals}] is shown.`,
     isError: false,
+  });
+});
+
+test('index puts subjects that belong to no node side by side at the top, and says what it does not show there', async (t) => {
+  const { call, extend } = await start(t);
+  const animals = await extend('what moves');
+  const cat = await extend('what purrs', animals);
+  const money = await extend('how payments work');
+
+  assert.deepEqual(await call('index'), {
+    text: `[${animals}] what moves\n  [${cat}] what purrs\n[${money}] how payments work`, around: 'Every node is shown.', isError: false,
+  });
+  assert.deepEqual(await call('index', { size: 1 }), {
+    text: `[${animals}] what moves (not shown below this: 1)\n(not shown at the top: 1)`, around: undefined, isError: false,
   });
 });
 
@@ -114,7 +128,7 @@ test('navigate gives the document, and apart from it its parent, the nodes that 
 
   assert.deepEqual(await call('navigate', { id: root }), {
     text: '# everything\n',
-    around: `Leads to:\n[${animals}] what moves\n[${plants}] what grows\n${reminder}`,
+    around: `Parent: none, it is at the top\nLeads to:\n[${animals}] what moves\n[${plants}] what grows\n${reminder}`,
     isError: false,
   });
   assert.equal((await call('navigate', { id: animals })).around, `Parent: [${root}]\nLeads to:\n[${cat}] what purrs\n${reminder}`);
@@ -244,6 +258,19 @@ test('move gives a node another parent, also after a restart', async (t) => {
   assert.equal(await read(cat), '# what purrs\n');
 });
 
+test('move puts a node at the top, and below a node that is added there later for what they share', async (t) => {
+  const { call, extend } = await start(t);
+  const drive = await extend('Google Drive from Node.js');
+  const stripe = await extend('Stripe payments', drive);
+
+  assert.equal((await call('move', { id: stripe })).text, 'Done.');
+  assert.equal((await call('index')).text, `[${drive}] Google Drive from Node.js\n[${stripe}] Stripe payments`);
+
+  const apis = await extend('web APIs from Node.js');
+  for (const id of [drive, stripe]) assert.equal((await call('move', { id, parent: apis })).text, 'Done.');
+  assert.equal((await call('index')).text, `[${apis}] web APIs from Node.js\n  [${drive}] Google Drive from Node.js\n  [${stripe}] Stripe payments`);
+});
+
 test('keeps every node that is added at the same time, and leaves no unfinished files', async (t) => {
   const { path, call, extend } = await start(t);
   const root = await extend('everything');
@@ -269,7 +296,6 @@ test('refuses what does not fit in the tree, and changes nothing', async (t) => 
     ['navigate', { id: '../tree' }],
     ['navigate', { id: 1 }],
     ['navigate', { id, depth: 2 }],
-    ['extend', { prose: 'a second root', markdown: 'a' }],
     ['extend', { parent: 'dog', prose: 'a', markdown: 'a' }],
     ['extend', { parent: id, prose: ' ', markdown: 'a' }],
     ['extend', { parent: id, prose: 'a\nb', markdown: 'a' }],
@@ -283,7 +309,7 @@ test('refuses what does not fit in the tree, and changes nothing', async (t) => 
     ['edit', { id, old: '', new: 'b' }],
     ['delete', { id: 'dog' }],
     ['move', { id, parent: id }],
-    ['move', { id }],
+    ['move', { id: 'dog' }],
   ] as const) {
     assert.equal((await call(name, args)).isError, true, `${name} ${JSON.stringify(args)}`);
   }

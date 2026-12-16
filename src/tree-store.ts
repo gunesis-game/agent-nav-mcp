@@ -23,7 +23,7 @@ export class TreeStore {
     this.#folder = folder;
   }
 
-  /** Returns the nodes nearest to a node, or to the root without an id. There is nothing to view in an empty tree. */
+  /** Returns the nodes nearest to a node, or to the top without an id. There is nothing to view in an empty tree. */
   view(id: string | undefined, size: number): Promise<TreeView | undefined> {
     return this.#inTurn(async () => {
       const tree = await this.#readTree();
@@ -39,7 +39,7 @@ export class TreeStore {
     });
   }
 
-  /** Adds a leaf with its document, and returns its id. Only the first node has no parent. */
+  /** Adds a leaf with its document, and returns its id. Without a parent, it is at the top. */
   extend(parentId: string | undefined, prose: string, markdown: string): Promise<string> {
     return this.#inTurn(async () => {
       this.#checkLength(markdown);
@@ -82,8 +82,8 @@ export class TreeStore {
     });
   }
 
-  /** Gives a node, with everything below it, another parent. */
-  move(id: string, parentId: string): Promise<void> {
+  /** Gives a node, with everything below it, another parent, or puts it at the top without one. */
+  move(id: string, parentId: string | undefined): Promise<void> {
     return this.#inTurn(async () => this.#writeTree((await this.#readTree()).move(id, parentId)));
   }
 

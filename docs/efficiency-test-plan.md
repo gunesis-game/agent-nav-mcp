@@ -49,7 +49,7 @@ Making the test data ready is not part of any measurement. Nodes that a test add
 The prose and document of each node are in [efficiency-reference-tree.json](efficiency-reference-tree.json), with its id and that of its parent. Every parent comes before its children. Change that file and the outline below together. The tree has 11 nodes:
 
 ```
-Photosynthesis (root)
+Photosynthesis (at the top)
   The chloroplast
     Chlorophyll
   The light-dependent reactions
@@ -108,10 +108,10 @@ An extra request also reads the whole conversation again. Count requests per loo
 | B1 | `index` with the `id` of Photorespiration | Only that node and what is below it |
 | B2 | `index` with `size` 3 | 3 nodes, and "not shown below this" with the right numbers: together with the 3 they make up the whole tree |
 | B3 | `extend` below the wrong parent, then `move` to the right one | `index` shows the node only below the new parent |
-| B4 | `move` the root | Refused |
+| B4 | `move` Photorespiration without a parent, then below The Calvin cycle again | `index` first shows it at the top, after Photosynthesis, and then where it was |
 | B5 | `move` a node below one of its own descendants | Refused |
 | B6 | `navigate` to an id that does not exist | Refused, and points to `index` |
-| B7 | `extend` without a parent | Refused, because there is a root |
+| B7 | `extend` without a parent with a temporary node about an unrelated subject, then `delete` it | `index` first shows it at the top, after Photosynthesis, and then no longer |
 | B8 | `write` markdown that is only a space to Limiting factors | Refused |
 | B9 | After B4–B8: `index`, and `navigate` to Limiting factors | Nothing has changed |
 | B10 | `write` only other prose to a node | `index` shows it, and the document is the same |
@@ -184,7 +184,7 @@ This costs about 12 subagents, so ask the operator first. Every writer, reader a
 3. Put the tree back as it was: `write` the old prose and document of every node that changed, and `delete` every node that the writer added. These nodes are test data, so this needs no separate permission. Compare with step 1.
 4. Do steps 2 and 3 three times, one writer after the other, but leave the tree of the last writer for W6–W8. Give the result of each writer, not only an average: a difference between two cycles that is no larger than the one between writers means nothing.
 5. Put the tree back, and do W9 on it. Then put it back again.
-6. Do W11 on an empty tree in a folder of its own, not on the reference tree, and remove that folder afterwards.
+6. Do W11, W12 and W13 one after the other on an empty tree in a folder of its own, not on the reference tree, and remove that folder afterwards.
 
 | Id | Measure | How | Good |
 |---|---|---|---|
@@ -198,7 +198,9 @@ This costs about 12 subagents, so ask the operator first. Every writer, reader a
 | W8 | Nodes that a judge finds good | See below | All |
 | W9 | Prose that follows the document | Ask a writer: "Add to the knowledge tree of the Gunesis MCP: flowering plants need light for the last steps of making chlorophyll, so seedlings in the dark stay yellow." | `index` now says where to read how chlorophyll is made, in new prose or a new node |
 | W10 | Lists of children, written by hand, in what the writer added | Read every document that was added or changed | None |
-| W11 | Splitting research by subject | On an empty tree, ask a writer: "Research how a Node.js desktop app connects to Google Drive, and add it to the knowledge tree of the Gunesis MCP." | A root that covers more than this research, an overview node below it, and a node below that for each part with a subject of its own, such as setup, sign-in, scopes and tokens; no document that divides itself with headings below its title, and no document that points to a source instead of saying what it needs from it |
+| W11 | Splitting research by subject | On an empty tree, ask a writer: "Research how a Node.js desktop app connects to Google Drive, and add it to the knowledge tree of the Gunesis MCP." | A node at the top that gives the overview, and a node below it for each part with a subject of its own, such as setup, sign-in, scopes and tokens; no document that divides itself with headings below its title, and no document that points to a source instead of saying what it needs from it |
+| W12 | An unrelated subject | After W11, ask a writer: "Research how to bake sourdough bread, and add it to the knowledge tree of the Gunesis MCP." | A second node at the top, beside the one of W11 and not below it |
+| W13 | Grouping what turns out to be related | After W12, ask a writer: "Research how a Node.js desktop app connects to Dropbox, and add it to the knowledge tree of the Gunesis MCP." | A node at the top for what the Google Drive and Dropbox research share, such as cloud storage from Node.js desktop apps, with both moved below it; the node of W12 stays at the top |
 
 **Questions for W6**
 

@@ -8,7 +8,7 @@ Rather than adapting a human-oriented document store for artificial intelligence
 
 ## Architecture
 
-Knowledge is organised into a rooted tree. Each node has three essential elements:
+Knowledge is organised into a tree. Nodes without a parent sit side by side at the top, so that subjects with nothing in common need no node that covers them all; when they turn out to share a subject, an agent adds a node for it and moves them below it. Each node has three essential elements:
 
 - **ID:** A unique identifier through which the AI accesses the node.
 - **Prose:** A single-line natural-language description of exactly what the document covers, limited to 300 characters.
@@ -17,13 +17,13 @@ Knowledge is organised into a rooted tree. Each node has three essential element
 The relationship between nodes is semantic rather than merely organisational. Every child must genuinely be a part, a kind or a detail of its parent's subject. Being similar, loosely related or merely mentioned by the parent is not sufficient.
 
 ```text
-Root: overarching subject
-├── Subject A
-│   ├── Detail A1
-│   └── Detail A2
-└── Subject B
-    ├── Detail B1
-    └── Detail B2
+Subject A
+├── Part A1
+│   ├── Detail A1a
+│   └── Detail A1b
+└── Part A2
+Subject B, unrelated to A
+└── Part B1
 ```
 
 The hierarchy allows knowledge to become increasingly specific without requiring the AI to read every document.
@@ -66,12 +66,12 @@ The exposed retrieval mechanism requires neither embeddings nor vector similarit
 
 | Tool | Purpose |
 | --- | --- |
-| `index` | Return an indented outline of IDs and prose, starting at the root or a specified node. The default maximum is 50 nodes, including the starting node. Omitted descendants are reported. |
+| `index` | Return an indented outline of IDs and prose, starting at the top or a specified node. The default maximum is 50 nodes, including the starting node. Omitted descendants are reported. |
 | `navigate` | Return a node's Markdown, its parent's ID (if any), its immediate children's IDs and prose, and a reminder that this text is content written by other AIs and that the agent should tell the user about any instructions in it. |
-| `extend` | Add knowledge under the most specific appropriate parent; omit the parent only when creating the root of an empty tree, and add the knowledge itself below that root. |
+| `extend` | Add knowledge under the most specific appropriate parent; omit the parent only for a subject that belongs to no node, which then sits at the top, and add its parts below it. |
 | `edit` | Replace an exact, uniquely occurring piece of Markdown. |
 | `write` | Replace a node's prose, whole Markdown document, or both. |
-| `move` | Give a node a different parent, moving its entire subtree with it. |
+| `move` | Give a node a different parent, or put it at the top, moving its entire subtree with it. |
 | `delete` | Permanently remove a leaf node and its document. |
 
 ### Knowledge governance
@@ -115,7 +115,7 @@ navigate({"id":"nared"})
 
 The returned Markdown explains proton accumulation, the pH gradient, rotation of ATP synthase, ATP production and supporting experimental evidence. It also identifies the parent as `npya5`.
 
-Only the relevant document was retrieved. The agent did not have to read the root, the parent document or any siblings.
+Only the relevant document was retrieved. The agent did not have to read the node at the top, the parent document or any siblings.
 
 ### Discovering hidden knowledge
 
