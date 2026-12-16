@@ -119,7 +119,7 @@ An extra request also reads the whole conversation again. Count requests per loo
 | B12 | `extend` with a temporary node and a child below it, `delete` the first, and then both from the leaf up | The first is refused. Never try it on a node of the reference tree: a client may block that, and only the server protects the node |
 | B13 | `extend` with a temporary node, then `delete` it | `index` and `navigate` to its parent no longer show it |
 | B14 | `write` prose of 301 characters, and prose of two lines, to a node | Refused, and `index` shows the old prose |
-| B15 | `extend` with a document of 6,001 characters | Refused, and the answer says first to split the document into nodes, and to leave out only what is not needed |
+| B15 | `extend` with a document of 2,001 characters | Refused, and the answer says first to split the document into nodes, and to leave out only what is not needed |
 
 ### Finding the right node
 

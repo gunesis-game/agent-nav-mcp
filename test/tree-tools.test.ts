@@ -189,7 +189,7 @@ test('edit refuses text that is not there or not only once, and an empty documen
 test('refuses a document that is too long, however it gets that long, and says what to do', async (t) => {
   const { call, extend, read } = await start(t);
   const id = await extend('everything');
-  const longest = 'a'.repeat(5999) + 'b';
+  const longest = 'a'.repeat(1999) + 'b';
   assert.equal((await call('write', { id, markdown: longest })).text, 'Done.');
 
   for (const [name, args] of [
@@ -199,7 +199,7 @@ test('refuses a document that is too long, however it gets that long, and says w
   ] as const) {
     const { text, isError } = await call(name, args);
     assert.equal(isError, true, name);
-    assert.match(text, /would have 6001 characters, and the most is 6000\. Give each part .+ its own node below this one, .+ to make it fit\.$/);
+    assert.match(text, /would have 2001 characters, and the most is 2000\. Give each part .+ its own node below this one, .+ to make it fit\.$/);
   }
   assert.equal(await read(id), longest);
   assert.equal((await call('index')).text, `[${id}] everything`);

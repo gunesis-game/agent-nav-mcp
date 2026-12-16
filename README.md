@@ -12,7 +12,7 @@ Knowledge is organised into a rooted tree. Each node has three essential element
 
 - **ID:** A unique identifier through which the AI accesses the node.
 - **Prose:** A single-line natural-language description of exactly what the document covers, limited to 300 characters.
-- **Markdown:** A self-contained document about one subject, limited to 6,000 characters. The server refuses a longer one, also after an edit, and says to split it into nodes; the limit is not in the parameter schema, so that the refusal can say how.
+- **Markdown:** A self-contained document about one subject, limited to 2,000 characters. The server refuses a longer one, also after an edit, and says to split it into nodes; the limit is not in the parameter schema, so that the refusal can say how.
 
 The relationship between nodes is semantic rather than merely organisational. Every child must genuinely be a part, a kind or a detail of its parent's subject. Being similar, loosely related or merely mentioned by the parent is not sufficient.
 

@@ -14,7 +14,7 @@ import { Tree } from './tree.ts';
  */
 export class TreeStore {
   /** In characters. An AI always reads a whole document, so this limits what one step through the tree can cost. */
-  static readonly longestDocument = 6000;
+  static readonly longestDocument = 2000;
 
   readonly #folder: TreeFolder;
   #last: Promise<unknown> = Promise.resolve();
