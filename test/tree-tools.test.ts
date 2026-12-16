@@ -521,3 +521,10 @@ test('keeps the full path of a missing document out of the answer', async (t) =>
   assert.equal((await call('navigate', { id, framing: 'research' })).text, 'This failed. The log of the app says why.');
   assert.match(errors[0] ?? '', /ENOENT/);
 });
+
+test('the framings keep what the user requires or decides out of research and put it in system', () => {
+  assert.match(TreeTools.framings.research, /nothing of what the user requires or decides/);
+  assert.match(TreeTools.framings.system, /what the user requires of it and decides about it/);
+  assert.match(TreeTools.instructions, /What the user requires or decides is design: it goes in system, .*never in research\./);
+  assert.match(TreeTools.instructions, /A document says what is true now\. It never notes what changed, points to a node with newer facts, says who decided what or lists open questions/);
+});

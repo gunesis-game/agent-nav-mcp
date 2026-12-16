@@ -43,8 +43,8 @@ A framing is a perspective on the subject of a node. There are four, in this ord
 
 | Framing | Covers |
 | --- | --- |
-| research | The study of the subject: what it is, how it works and what is known about it, with the evidence. |
-| system | What a system for the subject would look like as a whole: its purpose, boundaries, inputs, outputs and behaviour. |
+| research | The study of the subject: what it is, how it works and what is known about it, with the evidence. No design, and nothing of what the user requires or decides. |
+| system | What a system for the subject would look like as a whole: its purpose, what the user requires of it and decides about it, its boundaries, inputs, outputs and behaviour. |
 | components | The breakdown of that system into components, what each is responsible for and how they work together. |
 | engineering | The architecture and code that build those components. |
 
@@ -100,7 +100,8 @@ The exposed retrieval mechanism requires neither embeddings nor vector similarit
 - Before adding knowledge, discover existing nodes that might already cover it. Improve an existing document rather than duplicating its subject.
 - New knowledge is written in two steps: first the whole outline with `extend`, a node for each subject and each of its parts, with prose in each framing that all nodes of the branch have; then the documents of each node with `write`, one node at a time. Later framings follow in the phases of the branch, and add nodes for the parts that they find.
 - Work in one framing at a time, from its perspective only, and say in each framing only what the node's other framings do not say.
-- Documents say what is true now: when new facts change them, they are revised in the review, with no note of what changed and no pointer to the node that has the new facts.
+- What the user requires or decides is design: it goes in system, or in a later framing when it is about how the system is built, never in research. A decision made while the branch is still in research waits until research is finished, then goes in system.
+- Documents say what is true now. They never note what changed, point to a node with newer facts, say who decided what or list open questions; what is still open is asked of the user. When new facts change a document, the review revises it.
 - Read the relevant documents before changing them or selecting a parent. Update the prose whenever the scope of the Markdown changes.
 
 These are semantic rules that agents are instructed to follow, not a claim that the server can automatically verify the truth, relevance or uniqueness of every statement.
