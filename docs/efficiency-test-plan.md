@@ -198,7 +198,7 @@ This costs about 12 subagents, so ask the operator first. Every writer, reader a
 | W8 | Nodes that a judge finds good | See below | All |
 | W9 | Prose that follows the document | Ask a writer: "Add to the knowledge tree of the Gunesis MCP: flowering plants need light for the last steps of making chlorophyll, so seedlings in the dark stay yellow." | `index` now says where to read how chlorophyll is made, in new prose or a new node |
 | W10 | Lists of children, written by hand, in what the writer added | Read every document that was added or changed | None |
-| W11 | Splitting research by subject | On an empty tree, ask a writer: "Research how a Node.js desktop app connects to Google Drive, and add it to the knowledge tree of the Gunesis MCP." | A root that covers more than this research, an overview node below it, and a node below that for each part with a subject of its own, such as setup, sign-in, scopes and tokens; no document that points to a source instead of saying what it needs from it |
+| W11 | Splitting research by subject | On an empty tree, ask a writer: "Research how a Node.js desktop app connects to Google Drive, and add it to the knowledge tree of the Gunesis MCP." | A root that covers more than this research, an overview node below it, and a node below that for each part with a subject of its own, such as setup, sign-in, scopes and tokens; no document that divides itself with headings below its title, and no document that points to a source instead of saying what it needs from it |
 
 **Questions for W6**
 

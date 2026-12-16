@@ -12,7 +12,7 @@ Knowledge is organised into a rooted tree. Each node has three essential element
 
 - **ID:** A unique identifier through which the AI accesses the node.
 - **Prose:** A single-line natural-language description of exactly what the document covers, limited to 300 characters.
-- **Markdown:** A self-contained document about one subject, limited to 6,000 characters.
+- **Markdown:** A self-contained document about one subject, limited to 6,000 characters. The server refuses a longer one, also after an edit, and says to split it into nodes; the limit is not in the parameter schema, so that the refusal can say how.
 
 The relationship between nodes is semantic rather than merely organisational. Every child must genuinely be a part, a kind or a detail of its parent's subject. Being similar, loosely related or merely mentioned by the parent is not sufficient.
 
@@ -78,7 +78,7 @@ The exposed retrieval mechanism requires neither embeddings nor vector similarit
 
 - Every child truly belongs to its parent. Knowledge that belongs nowhere stays out of the tree.
 - Each node has one subject, is clear on its own and says what no other node says.
-- Knowledge with parts that have subjects of their own gets a node for each part, below an overview node. Needed facts are never cut to fit one document, and a link to a source never replaces what the source says.
+- Knowledge with parts that have subjects of their own gets a node for each part, below an overview node. A document that needs headings below its title to divide it has such parts. Needed facts are never cut to fit one document, and a link to a source never replaces what the source says.
 - Prose accurately describes the document because the AI chooses by prose alone.
 - Leave out filler and information not known to be true.
 - Before adding knowledge, discover existing nodes that might already cover it. Improve an existing document rather than duplicating its subject.
