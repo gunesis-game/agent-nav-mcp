@@ -77,7 +77,7 @@ The exposed retrieval mechanism requires neither embeddings nor vector similarit
 ### Knowledge governance
 
 - Every child truly belongs to its parent. A subject that belongs to no node goes at the top, in a node of its own; when nodes at the top turn out to share a subject, they go below a node for it.
-- Each node has one subject, is clear on its own and says what no other node says.
+- Each node has one subject, is clear on its own and says what no other node says. Nodes are grouped by subject, never by kind of content: code, library calls, examples and settings go in the node of the subject they serve, or below it, never in a node of their own for code or a library.
 - Knowledge with parts that have subjects of their own gets a node for each part, below a node for what covers them. A document that needs headings below its title to divide it has such parts. Needed facts are never cut to fit one document, and a link to a source never replaces what the source says.
 - Prose accurately describes the document because the AI chooses by prose alone.
 - Leave out filler and information not known to be true.
