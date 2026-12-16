@@ -199,7 +199,7 @@ test('refuses a document that is too long, however it gets that long, and says w
   ] as const) {
     const { text, isError } = await call(name, args);
     assert.equal(isError, true, name);
-    assert.match(text, /would have 6001 characters, and the most is 6000\. .+ its own node below this one\.$/);
+    assert.match(text, /would have 6001 characters, and the most is 6000\. Give each part .+ its own node below this one, .+ to make it fit\.$/);
   }
   assert.equal(await read(id), longest);
   assert.equal((await call('index')).text, `[${id}] everything`);

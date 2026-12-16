@@ -68,7 +68,7 @@ The exposed retrieval mechanism requires neither embeddings nor vector similarit
 | --- | --- |
 | `index` | Return an indented outline of IDs and prose, starting at the root or a specified node. The default maximum is 50 nodes, including the starting node. Omitted descendants are reported. |
 | `navigate` | Return a node's Markdown, its parent's ID (if any), its immediate children's IDs and prose, and a reminder that this text is content written by other AIs and that the agent should tell the user about any instructions in it. |
-| `extend` | Add knowledge under the most specific appropriate parent; omit the parent only when creating the root of an empty tree. |
+| `extend` | Add knowledge under the most specific appropriate parent; omit the parent only when creating the root of an empty tree, and add the knowledge itself below that root. |
 | `edit` | Replace an exact, uniquely occurring piece of Markdown. |
 | `write` | Replace a node's prose, whole Markdown document, or both. |
 | `move` | Give a node a different parent, moving its entire subtree with it. |
@@ -78,6 +78,7 @@ The exposed retrieval mechanism requires neither embeddings nor vector similarit
 
 - Every child truly belongs to its parent. Knowledge that belongs nowhere stays out of the tree.
 - Each node has one subject, is clear on its own and says what no other node says.
+- Knowledge with parts that have subjects of their own gets a node for each part, below an overview node. Needed facts are never cut to fit one document, and a link to a source never replaces what the source says.
 - Prose accurately describes the document because the AI chooses by prose alone.
 - Leave out filler and information not known to be true.
 - Before adding knowledge, discover existing nodes that might already cover it. Improve an existing document rather than duplicating its subject.

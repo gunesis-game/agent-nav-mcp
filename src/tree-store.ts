@@ -101,7 +101,8 @@ export class TreeStore {
   #checkLength(markdown: string): void {
     if (markdown.length <= TreeStore.longestDocument) return;
     throw new Refusal(`The document would have ${markdown.length} characters, and the most is ${TreeStore.longestDocument}. `
-      + 'Leave out what is not needed, or give a part with a subject of its own its own node below this one.');
+      + 'Give each part with a subject of its own its own node below this one, and keep here what covers them all. '
+      + 'Leave out only what is not needed, never what is true and needed to make it fit.');
   }
 
   /** Short, because an AI reads and repeats ids all the time. With the "n", no file gets a name that Windows reserves, like com1. */
