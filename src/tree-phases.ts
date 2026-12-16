@@ -21,13 +21,14 @@ export class TreePhases {
     const top = this.#tree.topOf(id);
     const branch = this.#tree.branchOf(top.node.id);
     const total = branch.length;
+    const outlined = Tree.framings.filter((framing) => branch.every((node) => node.node.framing[framing] !== undefined));
     for (const framing of Tree.framings) {
-      const outlined = branch.filter((node) => node.node.framing[framing] !== undefined).length;
-      if (outlined < total) return { top, framing, step: 'outline', remaining: total - outlined, total };
+      const prose = branch.filter((node) => node.node.framing[framing] !== undefined).length;
+      if (prose < total) return { top, framing, step: 'outline', remaining: total - prose, total, outlined };
       const written = branch.filter((node) => node.node.framing[framing]?.filepath !== undefined).length;
-      if (written < total) return { top, framing, step: 'write', remaining: total - written, total };
+      if (written < total) return { top, framing, step: 'write', remaining: total - written, total, outlined };
     }
-    return { top, framing: undefined, step: 'write', remaining: 0, total };
+    return { top, framing: undefined, step: 'write', remaining: 0, total, outlined };
   }
 
   /**
@@ -40,7 +41,7 @@ export class TreePhases {
   };
 
   /** What the phase is, and what to do in it. */
-  static explain({ top, framing, step, remaining, total }: TreePhase): string {
+  static explain({ top, framing, step, remaining, total, outlined }: TreePhase): string {
     const branch = `The top branch [${top.node.id}]`;
     if (framing === undefined) return `${branch} has every framing written.`;
     const parts = TreePhases.#parts[framing];
@@ -49,8 +50,12 @@ export class TreePhases {
       return `${branch} is in the ${framing} phase, outlining: ${remaining} of ${total} nodes still need ${framing} prose. `
         + `Give it to each with write, a parent after all its children.${grow}`;
     }
+    const last = outlined.at(-1);
+    const back = last === undefined || Tree.framings.indexOf(last) <= Tree.framings.indexOf(framing) ? ''
+      : ` These are documents of nodes added later: write them framing by framing up to ${last}, which every node has prose in `
+        + 'already, then go on with the work that you came to do.';
     return `${branch} is in the ${framing} phase, writing: ${remaining} of ${total} nodes still need a ${framing} document. `
-      + `Write each with write, one at a time.${grow}`;
+      + `Write each with write, one at a time.${back}${grow}`;
   }
 
   /**
@@ -95,13 +100,11 @@ export class TreePhases {
 
   /**
    * The framings that a node added below a parent needs prose in: every framing that all nodes of its top branch have, so
-   * that the branch need not go back to outline them, and no later one. At the top, a new branch starts with research.
+   * that the branch need not go back to outline them, and no later one. They follow the prose and not the phase, so that
+   * they stay the same while the documents of nodes added before lag behind. At the top, a new branch starts with research.
    */
-  #framingsBelow(parentId: string | undefined): TreeFraming[] {
-    if (parentId === undefined) return ['research'];
-    const { framing, step } = this.of(parentId);
-    if (framing === undefined) return [...Tree.framings];
-    return Tree.framings.slice(0, Tree.framings.indexOf(framing) + (step === 'write' ? 1 : 0));
+  #framingsBelow(parentId: string | undefined): readonly TreeFraming[] {
+    return parentId === undefined ? ['research'] : this.of(parentId).outlined;
   }
 
   #after(framing: TreeFraming, { framing: current }: TreePhase): boolean {

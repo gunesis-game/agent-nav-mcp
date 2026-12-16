@@ -12,4 +12,6 @@ export interface TreePhase {
   readonly remaining: number;
   /** The nodes in the branch. */
   readonly total: number;
+  /** The framings that every node of the branch has prose in, which the documents of new nodes can lag behind. */
+  readonly outlined: readonly TreeFraming[];
 }

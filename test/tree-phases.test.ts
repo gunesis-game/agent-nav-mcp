@@ -23,8 +23,8 @@ const phase = (tree: Tree, id: string) => {
 test('a branch is writing research until every node has its research document', () => {
   const tree = new Tree([node('a', 1, false, 'b', 'c'), node('b', 0, false), node('c', 0, false), node('d', 0, false)]);
 
-  assert.deepEqual(phase(tree, 'c'), { top: 'a', framing: 'research', step: 'write', remaining: 2, total: 3 });
-  assert.deepEqual(phase(tree, 'd'), { top: 'd', framing: 'research', step: 'write', remaining: 1, total: 1 });
+  assert.deepEqual(phase(tree, 'c'), { top: 'a', framing: 'research', step: 'write', remaining: 2, total: 3, outlined: ['research'] });
+  assert.deepEqual(phase(tree, 'd'), { top: 'd', framing: 'research', step: 'write', remaining: 1, total: 1, outlined: ['research'] });
 });
 
 test('a branch outlines the next framing once the one before is written everywhere, and writes it once it is outlined everywhere', () => {
@@ -32,9 +32,9 @@ test('a branch outlines the next framing once the one before is written everywhe
   const writing = new Tree([node('a', 2, false, 'b'), node('b', 1, true)]);
   const done = new Tree([node('a', 4, false)]);
 
-  assert.deepEqual(phase(outlining, 'a'), { top: 'a', framing: 'system', step: 'outline', remaining: 1, total: 2 });
-  assert.deepEqual(phase(writing, 'b'), { top: 'a', framing: 'system', step: 'write', remaining: 1, total: 2 });
-  assert.deepEqual(phase(done, 'a'), { top: 'a', framing: undefined, step: 'write', remaining: 0, total: 1 });
+  assert.deepEqual(phase(outlining, 'a'), { top: 'a', framing: 'system', step: 'outline', remaining: 1, total: 2, outlined: ['research'] });
+  assert.deepEqual(phase(writing, 'b'), { top: 'a', framing: 'system', step: 'write', remaining: 1, total: 2, outlined: ['research', 'system'] });
+  assert.deepEqual(phase(done, 'a'), { top: 'a', framing: undefined, step: 'write', remaining: 0, total: 1, outlined: ['research', 'system', 'components', 'engineering'] });
   assert.equal(TreePhases.explain(new TreePhases(done).of('a')), 'The top branch [a] has every framing written.');
   assert.match(TreePhases.explain(new TreePhases(outlining).of('a')), /^The top branch \[a\] is in the system phase, outlining: 1 of 2 nodes still need system prose\. /);
 });
@@ -51,10 +51,21 @@ test('the components and engineering phases tell to add each part with a subject
   assert.doesNotMatch(at(4, false), /extend/);
 });
 
+test('nodes added in a later phase keep what the next node to add needs, and the phase says to write their documents up to there', () => {
+  const added: TreeNode = { node: { id: 'b', 'leads-to': [], framing: { research: { prose: 'r' }, system: { prose: 's' } } } };
+  const tree = new Tree([node('a', 2, false, 'b'), added]);
+  const phases = new TreePhases(tree);
+
+  assert.deepEqual(phase(tree, 'b'), { top: 'a', framing: 'research', step: 'write', remaining: 1, total: 2, outlined: ['research', 'system'] });
+  assert.doesNotThrow(() => phases.checkOutline('a', { prose: { research: 'r', system: 's' } }));
+  assert.throws(() => phases.checkOutline('a', { prose: { research: 'r' } }), /exactly research, system./);
+  assert.match(TreePhases.explain(phases.of('a')), /writing: 1 of 2 nodes still need a research document. Write each with write, one at a time. These are documents of nodes added later: write them framing by framing up to system, which every node has prose in already, then go on with the work that you came to do.$/);
+});
+
 test('a node that is further back takes its whole top branch back to its phase', () => {
   const tree = new Tree([node('a', 2, false, 'b', 'c'), node('b', 2, false), node('c', 0, false)]);
 
-  assert.deepEqual(phase(tree, 'b'), { top: 'a', framing: 'research', step: 'write', remaining: 1, total: 3 });
+  assert.deepEqual(phase(tree, 'b'), { top: 'a', framing: 'research', step: 'write', remaining: 1, total: 3, outlined: ['research'] });
   assert.throws(() => new TreePhases(tree).checkMarkdown('b', 'system'), /in the research phase, writing: 1 of 3 .+ Work there in the research framing first/);
 });
 

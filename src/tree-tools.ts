@@ -40,7 +40,7 @@ export class TreeTools {
     'Each node has up to four framings: perspectives on its subject, each with its own prose and document, and each built on the one before:',
     ...Tree.framings.map((framing) => `- ${framing}: ${TreeTools.framings[framing]}`),
     'Work in one framing at a time, and read and write from its perspective only. Say in each framing only what the other framings of the node do not say.',
-    'A top branch, a node at the top with everything below it, goes through the framings in phases: for each, first its prose on every node, a parent after all its children, then its document on every node. The server refuses work in a framing that the branch has not come to, and index and navigate say which phase it is in. New nodes from extend have prose in every framing that all nodes of the branch have, so the branch only goes back to write their documents, framing by framing. Add a node with extend whenever a framing finds a part with a subject of its own, such as a component, also late in the phases: never squeeze it into an existing node. Nodes that move brings in take the branch back to the phase that they are in: work there in that framing again, in the context of the branch. Go on to the next framing only when the user or the work asks for it.',
+    'A top branch, a node at the top with everything below it, goes through the framings in phases: for each, first its prose on every node, a parent after all its children, then its document on every node. The server refuses work in a framing that the branch has not come to, and index and navigate say which phase it is in. New nodes from extend have prose in every framing that all nodes of the branch have prose in, so the branch only goes back to write their documents, framing by framing, and the next nodes to add need the same framings. That way back is a step towards the work that you came to do: go on with it once those documents are written, and check with index before you say that it is done. Add a node with extend whenever a framing finds a part with a subject of its own, such as a component, also late in the phases: never squeeze it into an existing node. Nodes that move brings in take the branch back to the phase that they are in: work there in that framing again, in the context of the branch. Go on to the next framing only when the user or the work asks for it.',
     'To read, choose the framing that the prompt asks for, call index with it, go to the node that matches best with navigate, and stop when you have what you need. Before you write, look for a node that covers the subject already, and improve that one. For what is new, first lay out the whole outline with extend: a node for each subject and for each of its parts, with prose in each framing that all nodes of the branch have. Then write the documents of each node with write, one node at a time.',
   ].join('\n');
 
@@ -119,9 +119,10 @@ export class TreeTools {
     server.registerTool('extend', {
       title: 'Extend',
       description: 'Adds an outline below a parent: a node, and nodes below it, each with prose in every framing that all nodes '
-        + 'of the top branch of the parent have, and none with a document yet: up to the framing of its phase while it writes it, '
-        + 'and up to the one before while it outlines it. At the top, a new branch has research alone. Call index or navigate for the phase first. Returns the new nodes with their '
-        + 'ids, and the phase of their top branch: it goes back to write the documents of the new nodes, framing by framing. '
+        + 'of the top branch of the parent have prose in, and none with a document yet. At the top, a new branch has research '
+        + 'alone. Call index or navigate for the phase first. Returns the new nodes with their ids, and the phase of their top '
+        + 'branch: it goes back to write the documents of the new nodes, framing by framing, and nodes added after them need '
+        + 'the same framings as they did. '
         + 'Use it in every phase: when a framing finds a part with a subject of its own, such as a component, it gets a node. '
         + 'Lay out all that you came to write first, with a node for each part '
         + 'that has a subject of its own, below a node for what covers them. Then write the document of each node with '
