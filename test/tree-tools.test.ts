@@ -59,14 +59,16 @@ const start = async (t: TestContext) => {
 };
 
 const parts: Record<string, string> = {
-  components: ' Each component with a subject of its own is a node below the one it is part of: add it with extend before '
-    + 'writing about it, never squeeze it into an existing node.',
-  engineering: ' Each module or interface with a subject of its own is a node below the component it builds: add it with '
-    + 'extend before writing about it, never squeeze it into an existing node.',
+  components: ' A node whose design has two or more components gets a node below it for each, and its own document says how '
+    + 'they work together: add them with extend before writing about them, never squeeze them into an existing node.',
+  engineering: ' A component built of two or more modules or interfaces gets a node below it for each, and its own document '
+    + 'says how they fit together: add them with extend before writing about them, never squeeze them into an existing node.',
 };
+const ask = ' Before you give a node its system prose, ask the user about each choice there that is theirs, such as what they '
+  + 'require and what is out of scope, and write the answers as the design.';
 const outlining = (top: string, remaining: number, total: number, framing = 'system') => `The top branch [${top}] is in the `
   + `${framing} phase, outlining: ${remaining} of ${total} nodes still need ${framing} prose. Give it to each with write, a `
-  + `parent after all its children.${parts[framing] ?? ''}`;
+  + `parent after all its children.${framing === 'system' ? ask : ''}${parts[framing] ?? ''}`;
 const writing = (top: string, remaining: number, total: number, framing = 'research') => `The top branch [${top}] is in the `
   + `${framing} phase, writing: ${remaining} of ${total} nodes still need a ${framing} document. Write each with write, one at a time.`
   + (parts[framing] ?? '');
@@ -526,5 +528,5 @@ test('the framings keep what the user requires or decides out of research and pu
   assert.match(TreeTools.framings.research, /nothing of what the user requires or decides/);
   assert.match(TreeTools.framings.system, /what the user requires of it and decides about it/);
   assert.match(TreeTools.instructions, /What the user requires or decides is design: it goes in system, .*never in research\./);
-  assert.match(TreeTools.instructions, /A document says what is true now\. It never notes what changed, points to a node with newer facts, says who decided what or lists open questions/);
+  assert.match(TreeTools.instructions, /A document says what is true now, and states the design as the design: never as proposed, confirmed, a candidate, deferred or still to decide\. It never notes what changed, points to a node with newer facts or says who decided what\. Ask the user about each choice that is theirs before you write it\./);
 });

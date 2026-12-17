@@ -39,16 +39,25 @@ test('a branch outlines the next framing once the one before is written everywhe
   assert.match(TreePhases.explain(new TreePhases(outlining).of('a')), /^The top branch \[a\] is in the system phase, outlining: 1 of 2 nodes still need system prose\. /);
 });
 
-test('the components and engineering phases tell to add each part with a subject of its own with extend', () => {
+test('the components and engineering phases tell to add a node for each of two or more parts with extend', () => {
   const at = (framings: number, written: boolean) => TreePhases.explain(new TreePhases(new Tree([node('a', framings, written)])).of('a'));
 
   assert.doesNotMatch(at(0, false), /extend/);
   assert.doesNotMatch(at(1, true), /extend/);
-  assert.match(at(2, false), /components phase, outlining: 1 of 1 nodes still need components prose\. .+ Each component with a subject of its own is a node below the one it is part of: add it with extend before writing about it/);
-  assert.match(at(2, true), /components phase, writing: 1 of 1 nodes still need a components document\. .+ Each component with a subject of its own/);
-  assert.match(at(3, false), /engineering phase, outlining: .+ Each module or interface with a subject of its own is a node below the component it builds: add it with extend/);
-  assert.match(at(3, true), /engineering phase, writing: .+ Each module or interface/);
+  assert.match(at(2, false), /components phase, outlining: 1 of 1 nodes still need components prose\. .+ A node whose design has two or more components gets a node below it for each, and its own document says how they work together: add them with extend before writing about them/);
+  assert.match(at(2, true), /components phase, writing: 1 of 1 nodes still need a components document\. .+ A node whose design has two or more components/);
+  assert.match(at(3, false), /engineering phase, outlining: .+ A component built of two or more modules or interfaces gets a node below it for each, and its own document says how they fit together: add them with extend/);
+  assert.match(at(3, true), /engineering phase, writing: .+ A component built of two or more modules or interfaces/);
   assert.doesNotMatch(at(4, false), /extend/);
+});
+
+test('only the system phase, while it outlines, tells to ask the user about their choices first', () => {
+  const at = (framings: number, written: boolean) => TreePhases.explain(new TreePhases(new Tree([node('a', framings, written)])).of('a'));
+
+  assert.match(at(1, false), /system phase, outlining: .+ Before you give a node its system prose, ask the user about each choice there that is theirs, such as what they require and what is out of scope, and write the answers as the design\.$/);
+  for (const [framings, written] of [[0, false], [1, true], [2, true], [2, false], [3, false]] as const) {
+    assert.doesNotMatch(at(framings, written), /ask the user/);
+  }
 });
 
 test('nodes added in a later phase keep what the next node to add needs, and the phase says to write their documents up to there', () => {

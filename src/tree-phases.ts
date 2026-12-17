@@ -52,13 +52,22 @@ export class TreePhases {
   }
 
   /**
-   * The parts that the framings break a node into. Each with a subject of its own is a node below it, and the phase says so
-   * while it works in that framing: an AI follows the phase, and would otherwise fill in the nodes that the branch has.
+   * The parts that the framings break a node into. Each is a node below it, and the phase says so while it works in that
+   * framing: an AI follows the phase, and would otherwise fill in the nodes that the branch has.
    */
   static readonly #parts: Readonly<Partial<Record<TreeFraming, string>>> = {
-    components: 'Each component with a subject of its own is a node below the one it is part of',
-    engineering: 'Each module or interface with a subject of its own is a node below the component it builds',
+    components: 'A node whose design has two or more components gets a node below it for each, and its own document says how '
+      + 'they work together',
+    engineering: 'A component built of two or more modules or interfaces gets a node below it for each, and its own document '
+      + 'says how they fit together',
   };
+
+  /**
+   * What the user decides comes into the branch while it outlines system: an AI that follows the phase would otherwise
+   * write the open choices into the documents instead of asking about them.
+   */
+  static readonly #ask = ' Before you give a node its system prose, ask the user about each choice there that is theirs, such '
+    + 'as what they require and what is out of scope, and write the answers as the design.';
 
   /** What the phase is, and what to do in it. */
   static explain({ top, framing, step, remaining, total, outlined, reviewing }: TreePhase): string {
@@ -69,18 +78,19 @@ export class TreePhases {
         + 'checked on every node before any document is written.';
     }
     const parts = TreePhases.#parts[framing];
-    const grow = parts === undefined ? '' : ` ${parts}: add it with extend before writing about it, never squeeze it into an existing node.`;
+    const grow = parts === undefined ? '' : ` ${parts}: add them with extend before writing about them, never squeeze them into an existing node.`;
+    const ask = framing === 'system' && step === 'outline' ? TreePhases.#ask : '';
     if (step === 'outline' && reviewing) {
       return `${branch} is in the ${framing} phase, reviewing: ${remaining} of ${total} nodes still need their ${framing} prose `
         + 'checked. Check each node against all that is known now, the new facts included, before you write any document. '
         + 'Where the subject of the branch or of a node has changed, move, delete and extend nodes first, so that every node '
         + 'has one subject and belongs to its parent. Then give each node its prose again with write, a parent after all its '
         + 'children: the same prose keeps its document, and other prose means that the document is written again.'
-        + grow;
+        + ask + grow;
     }
     if (step === 'outline') {
       return `${branch} is in the ${framing} phase, outlining: ${remaining} of ${total} nodes still need ${framing} prose. `
-        + `Give it to each with write, a parent after all its children.${grow}`;
+        + `Give it to each with write, a parent after all its children.${ask}${grow}`;
     }
     const last = outlined.at(-1);
     const back = last === undefined || Tree.framings.indexOf(last) <= Tree.framings.indexOf(framing) ? ''
