@@ -17,7 +17,7 @@
   "packageManager": "pnpm@12.27.0",
   "cfInfra": {
     "pathUrl": "https://app.invalid/",
-    "contract": "0.9.3"
+    "contract": "0.10.0"
   },
   "publishConfig": {
     "access": "public"

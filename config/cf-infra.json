@@ -1,9 +1,9 @@
 {
   "files": {
-    "bootstrap.ts": "ba6102ef5fd0c9596c3f91670e66310d656292092505e2ce71eed7a7b36d123c",
+    "bootstrap.ts": "25a61ce93acfa576e47ff603b473b80c08f6f41c8a2b865be36e0e24baf65bbd",
     "context.ts": "fbbd41da2bab0c50a85d1ed8e764ed288f36273b90dc512167a0ce10713906d5",
     "error-log-queue.ts": "0026670e0c5e12c6d1a2a57de2d2383726603c879d09ef9b9305feee3a94c85c",
-    "folder.ts": "2df87015f4785814bf0bd507df87f01d95f983b9a3950f9ddb34f062cc2290ae",
+    "folder.ts": "b5b6a4a0490e1a4471427dd3dee50f70981b0b6de4aaf3c44a8a7bbc00196c4b",
     "group-channel.ts": "3af446ac6213c786b35149518673882c74f872a554bca18f132596d47fdebd38",
     "hub-channel.ts": "5534de788a67bb60b8145bad557bd08b03bc76a7b16318eb320af91f023374e5",
     "identity.ts": "47febbb5b0fe58006efd062aef7915270a5f40859bdb34bf6522a4bb6f2b6862",
@@ -13,6 +13,8 @@
     "mount.ts": "a695a9829cf596d9d6d3807596e2458168930c74ce5a427e935cc2c02af0ce76",
     "state-consumer.ts": "55403e33f94aad76e54f2d9e9b16e2511be4fb14d0e5d8dae5f1ac69539b5e90",
     "state-producer.ts": "3c55cfc4280ee6d497ca83c74cc98b6f4bd0b76d6c7fc312e5815a8b4b7718f2",
+    "user-files-error.ts": "32c3dd0b8588020cdc075e9d65f6f5b763e64a94218dacab1c7eda4b9b3ebdcd",
+    "user-files.ts": "19aa223a18694b436a13e8447a6c5631573409345b2348ff878583bc5162850d",
     "warn-log-queue.ts": "cd59a8c2398035560410803158b870b82f0a3c210b1b617fe679f5e19d5c0689"
   },
   "settings": [
