@@ -183,7 +183,7 @@ Traditional retrieval systems often attempt to determine what information is rel
 
 These are design objectives, not guarantees about every model or workload. Retrieval quality depends on accurate prose and classification. Cross-disciplinary subjects can be difficult to place in a single-parent hierarchy. Broad questions or deep navigation may require more calls, trading context efficiency for retrieval latency. The semantic discipline depends on the agents maintaining the tree.
 
-See the [efficiency test plan](docs/efficiency-test-plan.md) and [efficiency test results](docs/efficiency-test-results.md) for the project's evaluation of retrieval efficiency.
+See the [test plan](docs/test-plan.md) for how every change is tested on the local root of the contract, with AI testers, before it is released, and the [test results](docs/test-results.md) for what each cycle measured.
 
 ## Implementation and development
 

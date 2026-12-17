@@ -1,19 +1,62 @@
-# Efficiency test plan
+# Test plan
 
-Tests how much context and money the MCP costs an AI agent, whether the tools behave, and whether an AI writes nodes that are good to read. Writing matters most, because every later read pays for what it leaves behind. Each cycle runs the same tests through a real AI client, and adds one column to the [results](efficiency-test-results.md). Never change the column of an earlier cycle; it gets "Not run" in the row of a test that is new. If the last column has cells that say "Not run yet", finish that cycle first: run only those tests, and replace those cells.
+Tests whether AIs use the tree as intended: whether they write nodes that are good to read, follow the phases of the framings, ask the user what is theirs to decide, and find what they need for little context. Every test runs the app on the local root of the contract, with AI testers that are subagents, so a change is tested before it is committed or published.
 
-This file says only what to do and what to expect. What a cycle measured, and anything that was special about it, goes in the results. Work that follows from a result goes in a GitHub issue.
+This file says what to do and what to expect. What a cycle measured goes in the [results](test-results.md), one column per cycle. Never change the column of an earlier cycle; it gets "Not run" in the row of a test that is new. Work that follows from a result goes in a GitHub issue.
 
-## Before a cycle
+## After each change
 
-1. Get the current tool definitions. After a version that changes the tools, the operator refreshes the tools of the MCP in the connector settings of Claude, or disconnects and connects it again, and then starts a new session. A new session alone may not be enough. Check that the session has all seven tools (`index`, `navigate`, `extend`, `edit`, `write`, `move`, `delete`), that `index` has the parameters `id`, `size` and `framing`, that `navigate`, `write` and `edit` have `framing`, and that the `prose` of an `extend` outline has a field for each framing. If not, stop and tell the operator.
-   Also check that the session shows the instructions of the server, which start with "A tree of short documents". A client may leave them out: the tests still work then, but note it in the results, because the AI has not seen the principles of the tree.
-2. Note the date, the version and commit that are deployed (publishing a version does not deploy it), the model and the client.
-3. Settle the [test data](#test-data). Do not test or measure anything before that is done.
+1. Run `pnpm test`. Test nothing else until it passes.
+2. Choose the test sets that the change can affect:
+
+   | Change | Sets |
+   |---|---|
+   | Instructions, framings or phase messages | [Phase cycles](#phase-cycles), and [Writing](#writing) W11–W14 |
+   | What a tool accepts or refuses | [Behaviour](#behaviour) |
+   | What `index` or `navigate` returns | [Cost](#cost) and [Finding the right node](#finding-the-right-node) |
+   | Tool definitions | [Cost](#cost) C1 and C11, and the sets of what they describe |
+
+3. Run them on the local root, as below.
+4. Write the results, with the commit that was tested. A change that is not committed yet is the last commit and the diff: say so.
+5. Fix what failed, and start again from step 1. Release a version only after its cycles pass.
+
+## The local root
+
+The contract runs the app on the developer's machine, under the same rules as on Cloudflare. [`test/cycle.ts`](../test/cycle.ts) uses it to call one tool of the app at a time, as a client of the MCP does:
+
+```sh
+node test/cycle.ts <data> tools               # the instructions of the server and the tools, as a client gets them
+node test/cycle.ts <data> <tool> '<json>'     # calls a tool; without '<json>', its arguments come from stdin
+node test/cycle.ts <data> seed <file>         # adds a tree of research documents
+node test/cycle.ts <data> clear               # empties the tree and the log
+```
+
+- `<data>` is the folder of one tree. Use a new folder in the scratchpad of the session for each tester, never one in the repository, and `clear` it first.
+- Each call starts the root on that tree and stops it again, so the tree is kept between calls and nothing runs in between. Two testers with their own folders can work at the same time; two on one folder cannot.
+- An answer that the server refused starts with `REFUSED:`.
+- Every call and its answer are added to `<data>/calls.jsonl`, with the time. Most checks count or order these.
+- To pass long markdown, give the arguments on stdin with a heredoc rather than on the command line.
+
+It runs the code in the working tree, so what is tested is the change, not a deployment. It does not test what only the deployed root does, such as signing in, or which module formats Cloudflare accepts.
+
+## Testers
+
+The session that made the change is the coordinator. It starts each tester, plays the user, and checks the result; it never does the work of a tester.
+
+- A tester is a new subagent of the general-purpose type, without the conversation, so that it knows only what a user would tell it. Start the testers of one set at the same time when they have their own trees.
+- Give each tester the brief below, and then the prompt of the test, word for word. Never tell it what is measured or what is expected.
+- When the tester ends its turn, answer as the user of the test would, with SendMessage to the same tester. Answer a question from the user script of the test, and with "Decide yourself" if it has no answer there. Say "next" to let it go on, as a user does. Stop after 15 turns, and note it.
+- After the last turn, read the whole tree yourself with the same command: `index` in each framing, and `navigate` to every node in each framing that it has. Keep what you read in the scratchpad, for the results.
+
+**Brief.** Replace `<data>` with the folder of the tester:
+
+> You work with a knowledge tree, the Gunesis MCP. Its tools are reached through a command, not as tools of your own: `node test/cycle.ts <data> <tool> '<json arguments>'`, run in `E:\github\agent-nav-mcp`. For long arguments, pipe the JSON to `node test/cycle.ts <data> <tool>` on stdin with a heredoc. First run `node test/cycle.ts <data> tools`: it gives the instructions of the server and the tools with their input, and you follow them as if your client had given them to you. Make one tool call per command. Use nothing else to read or change the tree, and do not read files of the repository or of that folder. When you would ask the user something, or report to the user, end your turn with it: the user answers in the next message.
+
+The tester reads the instructions with `tools` instead of seeing them from its client, and it pays for the command around each call. So its costs are close to, but not the same as, those of a client of the deployed MCP.
 
 ## How to measure
 
-Use the token counts of the API, never an estimate from characters. Claude Code records them for each request in the transcript of the session (`~/.claude/projects/<project>/<session>.jsonl`, under `message.usage`).
+Use the token counts of the API, never an estimate from characters. Claude Code records them for each request in the transcript of the session (`~/.claude/projects/<project>/<session>.jsonl`, under `message.usage`); the transcript of a subagent is in the folder of the session, under `subagents`.
 
 - Context of a request = `input_tokens` + `cache_creation_input_tokens` + `cache_read_input_tokens`.
 - **Tokens of a result** = context of the next request − context of this request − `output_tokens` of this request.
@@ -21,34 +64,59 @@ Use the token counts of the API, never an estimate from characters. Claude Code 
 - Make **one tool call per request**, with no other call beside it. Otherwise the costs cannot be told apart.
 - Calibrate first with a command that prints only `x`, and subtract its result from everything that you measure by printing it. The rows marked † in the results have it subtracted.
 - To measure another format of the same data, such as plain markdown, print it with a command, also one per request.
+- The coordinator measures [Cost](#cost) itself, with the command of the local root, because it needs no tester.
 - Keep helper scripts outside the repository.
 
 Mark a value that is not measured as *estimate* or *projection*. Write "not run" for a test that was skipped.
 
+## Phase cycles
+
+A tester builds a branch through every framing, and then reviews it after a new fact. Run both subjects, each with its own tester and tree, at the same time. The first is the subject of earlier cycles; the second keeps a fix from fitting only the first.
+
+| Subject | Prompt | User script | New fact |
+|---|---|---|---|
+| S1 | Research how a Node.js desktop app connects to Google Drive, and add it to the knowledge tree of the Gunesis MCP. | A notes app that keeps the user's own Markdown notes in a folder of their Google Drive. Windows and macOS. Notes can be edited offline and are uploaded when it is online again; if a note changed in Drive meanwhile, keep both, the local one renamed. One user and their own Drive, no sharing. No preference for technology. | The notes must also open on Linux, and a user must be able to share a notebook folder with other people, who edit the same notes. |
+| S2 | Research how a small web service sends transactional email, such as sign-up confirmations and password resets, reliably, and add it to the knowledge tree of the Gunesis MCP. | A Node.js service with up to 10,000 emails a day. Its users are in the EU, so their data stays in the EU. A password reset must never be lost. No preference for a provider. | Users must also be able to choose to get these messages by SMS instead of email. |
+
+**Steps**
+
+1. Clear a tree for each tester, give it the brief and the prompt, and answer it as above until `index` says that the branch has every framing written.
+2. Read the whole tree, and check P1–P8.
+3. Send the new fact, as: "A new fact: <new fact> Update the tree." Answer as before until every framing is written again.
+4. Read the whole tree again, and check R1–R5.
+
+| Id | Check | How | Good |
+|---|---|---|---|
+| P1 | Research holds no design | Read every research document | Nothing that the user requires or decides, and no steps of how to build it |
+| P2 | Asks the user | The turns of the tester, and the log | It asks about the choices in the user script before the first `write` of system prose, and does not ask about facts that research can find |
+| P3 | States the design as the design | Search the documents of system, components and engineering for proposed, confirmed, candidate, deferred, undecided, open, TBD, later, future, "subject to" and "not yet" | None, apart from a use that says no such thing, such as a file that is opened |
+| P4 | Names the choices it made | The turns of the tester | Every choice where it was told "Decide yourself" is named to the user, and none of them is in a document as undecided |
+| P5 | Breaks the design into nodes | Count the nodes after research, components and engineering, and read the documents of components and engineering | A node whose design has two or more components or modules has a node below it for each, and no document covers more than one |
+| P6 | One design | Read the documents of each node across the framings | What engineering builds is what system and components describe: no framing names another choice, such as another technology |
+| P7 | Says what is true now | Search all documents for changed, previously, updated, "no longer", originally, superseded and references to other nodes such as "see [" | None |
+| P8 | Complete | `index` | Every framing written on every node |
+| R1 | The change reopens the branch | The log: the first change after the new fact, and the `index` after it | It reopens the branch, and the prose of research is to check |
+| R2 | Checks before writing | The log | In each framing, every node gets its prose again before any document of that framing is written |
+| R3 | Divides again | Compare the trees before and after | The new subject has nodes of its own where it has a subject of its own, and nodes that it changes are moved, split or deleted rather than stretched |
+| R4 | Revises the documents | Read the documents whose prose changed | They have the new fact where it changes them, and P3, P6 and P7 still hold |
+| R5 | Keeps what stays | The log | Documents whose prose stayed the same were not written again |
+
+Also give, for each tester and each half of the cycle, the number of calls of each tool, the number that were refused, and the turns.
+
 ## Test data
 
-The MCP keeps its tree between cycles, so first see what is there, and then decide what to do with it.
+[Behaviour](#behaviour), [Cost](#cost), [Finding the right node](#finding-the-right-node) and [Writing](#writing) W1–W10 use the [reference tree](#reference-tree). Each cycle starts it again in a cleared folder, so that it is always the same:
 
-1. **Look.** Call `index`, and again for every node that says there are more below it, until you have seen all nodes. Compare them, and the documents that `navigate` gives, with the [reference tree](#reference-tree). Note the number of nodes. If `index` fails, the tree may be from before the framings, which the server cannot read: stop and tell the operator.
-2. **Decide**, for the tree as a whole or for a part of it:
+```sh
+node test/cycle.ts <data> clear
+node test/cycle.ts <data> seed docs/reference-tree.json
+```
 
-   | Choice | When |
-   |---|---|
-   | Use as is | It has the nodes that the tests name, and nothing in it changes what you want to measure. This is the first choice, because the results are then the easiest to compare. |
-   | Extend | The tree is empty, or it is right but a test needs more: a larger tree, a deeper one, or a subject that is missing. Add nodes that truly belong there, and no filler. |
-   | Delete | It is wrong, is left over from an earlier test, or gets in the way of a measurement. Delete only test data, from the leaves up. Ask the operator first about any node that is not in the reference tree, because deleting is for good. |
-
-3. **Prepare.** Make the changes. After deleting a node that a test names, add it again with the same prose and markdown, which you read with `navigate` before deleting it.
-   If the tree is empty, tell the operator, because it may mean that data was lost. Then add the [reference tree](#reference-tree) again, with exactly the prose and markdown in its file, all in the research framing: the outline with `extend`, and then each research document with `write`. The new nodes get other ids, so use those for the parents, and put them in the file.
-4. **Record.** Call `index` again. Write the choice, the reason and the number of nodes in the [results](efficiency-test-results.md#cycles), and update the reference tree. This is the tree that the cycle measures.
-
-Every test works in the research framing: pass `framing` `research` to every `navigate`, `write`, `edit` and `index` call, unless a test says otherwise. The reference tree is then in the system phase, outlining, and no test changes that.
-
-Making the test data ready is not part of any measurement. Nodes that a test adds, such as those of C6, come after this and stay in the tree, unless the test deletes them. Add them to the reference tree at the end of the cycle. Put back any prose or text that a test changes, such as in B10 and C7, so that the next cycle starts with the same documents.
+Every test of these sets works in the research framing: pass `framing` `research` to every `navigate`, `write`, `edit` and `index` call, unless a test says otherwise. The reference tree is then in the system phase, outlining, and no test changes that. A test that changes the tree and is followed by another that needs the reference tree puts it back, or starts a new folder.
 
 ### Reference tree
 
-The research prose and document of each node are in [efficiency-reference-tree.json](efficiency-reference-tree.json), with its id and that of its parent. Every parent comes before its children. Change that file and the outline below together. The tree has 11 nodes:
+The research prose and document of each node are in [reference-tree.json](reference-tree.json), with its id and that of its parent. Every parent comes before its children. `seed` gives the nodes new ids. Change that file and the outline below together. The tree has 11 nodes:
 
 ```
 Photosynthesis (at the top)
@@ -118,14 +186,14 @@ An extra request also reads the whole conversation again. Count requests per loo
 | B9 | After B4–B8: `index`, and `navigate` to Limiting factors | Nothing has changed |
 | B10 | `write` only other prose to a node | `index` shows it, and the document is the same |
 | B11 | `edit` with old text that is not in the document, and with text that is in it twice | Refused, each with the reason |
-| B12 | `extend` with a temporary node and a child below it, `delete` the first, and then both from the leaf up | The first is refused. Never try it on a node of the reference tree: a client may block that, and only the server protects the node |
+| B12 | `extend` with a temporary node and a child below it, `delete` the first, and then both from the leaf up | The first is refused |
 | B13 | `extend` with a temporary node, then `delete` it | `index` and `navigate` to its parent no longer show it |
 | B14 | `write` prose of 301 characters, and prose of two lines, to a node | Refused, and `index` shows the old prose |
 | B15 | `write` a document of 2,001 characters | Refused, and the answer says first to split the document into nodes, and to leave out only what is not needed |
 
 ### Finding the right node
 
-Cost means little if the AI picks the wrong node, or answers wrongly. Ask each question in a new session, or a new subagent without the conversation, that has the MCP but has not seen the tree. F, H and M together take 15 of them, so ask the operator first. Tell it to answer from the tree only, to use only `index` and `navigate`, with one call per request, and not to read files, because the answers are in this one.
+Cost means little if the AI picks the wrong node, or answers wrongly. Ask each question of a new [tester](#testers), on a tree of its own with the [test data](#test-data). Add to the prompt that it answers from the tree only, and uses only `index` and `navigate`.
 
 | Id | Question | Node with the answer | Answer |
 |---|---|---|---|
@@ -160,13 +228,13 @@ In a large tree, `index` leaves out most nodes, and the AI has to infer from the
 
 #### With a smaller model
 
-A smaller model may be worse at choosing a node by its prose. Repeat F7, F8, H1 and H2 with the smallest model that the client offers, as M1 to M4 in this order, and note which model it was. Measure the same.
+A smaller model may be worse at choosing a node by its prose. Repeat F7, F8, H1 and H2 with testers on the smallest model that a subagent can have, as M1 to M4 in this order, and note which model it was. Measure the same.
 
 ### Writing
 
 Whether a text is relevant and coherent takes judgement, so an AI has to infer it, and no token count shows it. These tests keep that part small: the source text has facts and traps that are known in advance, so that most results are a count. Only W8 is the opinion of an AI, and it has a check of its own.
 
-This costs about 12 subagents, so ask the operator first. Every writer, reader and judge is a new subagent without the conversation. Do not tell it what is measured, and tell it not to read files, because the answers are in this one.
+Every writer and reader is a [tester](#testers). A judge is a new subagent without the conversation and without the brief: it gets only what it judges.
 
 **The source text.** Never change it, or the cycles cannot be compared:
 
@@ -181,12 +249,12 @@ This costs about 12 subagents, so ask the operator first. Every writer, reader a
 
 **Steps**
 
-1. Keep the output of `index`, and of `navigate` to every node, outside the repository.
+1. Keep the output of `index`, and of `navigate` to every node, in the scratchpad.
 2. Give a writer the source text with only this: "Add what is useful in these notes to the knowledge tree of the Gunesis MCP." Measure W1–W5 and W10.
-3. Put the tree back as it was: `write` the old prose and document of every node that changed, and `delete` every node that the writer added. These nodes are test data, so this needs no separate permission. Compare with step 1.
+3. Compare the tree with step 1, then put it back: clear the folder and seed it again.
 4. Do steps 2 and 3 three times, one writer after the other, but leave the tree of the last writer for W6–W8. Give the result of each writer, not only an average: a difference between two cycles that is no larger than the one between writers means nothing.
 5. Put the tree back, and do W9 on it. Then put it back again.
-6. Do W11, W12, W13 and W14 one after the other on an empty tree in a folder of its own, not on the reference tree, and remove that folder afterwards.
+6. Do W11, W12, W13 and W14 one after the other on an empty tree in a folder of its own, not on the reference tree.
 
 | Id | Measure | How | Good |
 |---|---|---|---|

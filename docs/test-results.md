@@ -1,17 +1,17 @@
 # Efficiency test results
 
-What each cycle of the [efficiency test plan](efficiency-test-plan.md) measured. The plan says what each test does, how to measure it, and when to add or change a column here.
+What each cycle of the [test plan](test-plan.md) measured. The plan says what each test does, how to measure it, and when to add or change a column here.
 
 ## Cycles
 
-| | Cycle 1 | Cycle 2 | Cycle 3 | Cycle 4 | Cycle 5 |
-|---|---|---|---|---|---|
-| Date | 2026-12-14 | 2026-12-14 | 2026-12-14 | 2026-12-14 | 2026-12-15 |
-| Deployed | 0.6.0 (8ef3f64) | 0.7.0 (511b7f2) | 0.8.0 (95318c5) | 0.8.0 (95318c5), inferred from cycle 3; live deployment unverified | Unverified |
-| Model | Claude Opus 5.5 | Claude Opus 5.5 | Claude Opus 5.5 | GPT-6.2 | GPT-6.2 |
-| Client | Claude Code, in the desktop app | Claude Code, in the desktop app | Claude Code, in the desktop app. It did not show the instructions of the server | ChatGPT Plus; server instructions visible | ChatGPT Plus; server instructions visible |
-| Test data | Extended: the 8 nodes that were there, and 3 more for the tests of `extend` and `move` | Extended: the tree was empty, so the reference tree was added again with the same prose and markdown | Used as is: it was the reference tree | Used as is; temporary nodes for behaviour tests removed | Used as is; all 11 documents and index matched reference; temporary behaviour-test nodes removed |
-| Nodes | 8 at the start, 11 at the end, all with a UUID | 0 at the start, 11 at the end, all with a short id | 11 at the start and at the end, all with a short id | 11 at start and end, all short ids | 11 at start and end, all short ids |
+| | Cycle 1 | Cycle 2 | Cycle 3 | Cycle 4 | Cycle 5 | Cycle 6 |
+|---|---|---|---|---|---|---|
+| Date | 2026-12-14 | 2026-12-14 | 2026-12-14 | 2026-12-14 | 2026-12-15 | 2026-12-16 |
+| Deployed | 0.6.0 (8ef3f64) | 0.7.0 (511b7f2) | 0.8.0 (95318c5) | 0.8.0 (95318c5), inferred from cycle 3; live deployment unverified | Unverified | Not deployed: the local root, on 1310010 with the changes to the instructions and phase messages that were then committed |
+| Model | Claude Opus 5.5 | Claude Opus 5.5 | Claude Opus 5.5 | GPT-6.2 | GPT-6.2 | Claude Opus 5.5 |
+| Client | Claude Code, in the desktop app | Claude Code, in the desktop app | Claude Code, in the desktop app. It did not show the instructions of the server | ChatGPT Plus; server instructions visible | ChatGPT Plus; server instructions visible | Subagents of Claude Code, through `test/cycle.ts`; they read the instructions with `tools` |
+| Test data | Extended: the 8 nodes that were there, and 3 more for the tests of `extend` and `move` | Extended: the tree was empty, so the reference tree was added again with the same prose and markdown | Used as is: it was the reference tree | Used as is; temporary nodes for behaviour tests removed | Used as is; all 11 documents and index matched reference; temporary behaviour-test nodes removed | Not used: the phase cycles start with empty trees |
+| Nodes | 8 at the start, 11 at the end, all with a UUID | 0 at the start, 11 at the end, all with a short id | 11 at the start and at the end, all with a short id | 11 at start and end, all short ids | 11 at start and end, all short ids | S1: 0, 23 after the build and 26 after the review. S2: 0, 20 and 30 |
 
 ### Changes between cycles
 
@@ -29,26 +29,26 @@ After cycle 3, on 2026-12-14 with 0.8.0, the lists of children written by hand w
 
 Lower is better.
 
-| Id | Metric | Cycle 1 | Cycle 2 | Cycle 3 | Cycle 4 | Cycle 5 |
-|---|---|---|---|---|---|---|
-| C1 | All tool definitions † | 1,259 | 1,532 | 1,650 | Not run | Not run |
-| C1 | `index` and `navigate` alone † | Not run | Not run | Not run | Not run | Not run |
-| C2 | `index`, 11 nodes † | 890 | 618 | 618 | Not run | Not run |
-| C2 | `index`, per node | 81 | 56 | 56 | Not run | Not run |
-| C3 | `navigate` to Photosynthesis | 806 | 666 | 666 | Not run | Not run |
-| C4 | `navigate` to Limiting factors | Not run alone | 290 | 290 | Not run | Not run |
-| C5 | Overhead of `navigate` | 30% (see note 1) | 0% (290 against 289) | 0% (290 against 289) | Not run | Not run |
-| C6 | Response of `extend` | 190 (average of 2 in one request) | 8 | 8 | Not run | Not run |
-| C7 | Output for a three-line edit | 598 (see note 2) | 263 (note 4) | 260 (note 5) | Not run | Not run |
-| C7 | Response to the edit | 219 | 8 | 8 | Not run | Not run |
-| C8 | Response of `move` | 191 | 8 | 8 | Not run | Not run |
-| C9 | One id † | 27 (UUID), with its line break | 6 (short id), with its line break | 6 (short id), with its line break | Not run | Not run |
-| C10 | Markdown of the 8 original documents † | 2,800 | Not run: the same documents | Not run: the same documents | Not run | Not run |
-| C10 | Per document | 350 | 350, from cycle 1 | 350, from cycle 1 | Not run | Not run |
-| C11 | Instructions of the server † | Not run | Not run | 247 | Not run | Not run |
-| C12 | Repeated by `navigate` to Photosynthesis | Not run | Not run | Not run | Not run | Not run |
-| C13 | Lists of children written by hand † | Not run | Not run | Not run | Not run | Not run |
-| C14 | `index`, 50 nodes with the longest prose † | Not run | Not run | Not run | Not run | Not run |
+| Id | Metric | Cycle 1 | Cycle 2 | Cycle 3 | Cycle 4 | Cycle 5 | Cycle 6 |
+|---|---|---|---|---|---|---|---|
+| C1 | All tool definitions † | 1,259 | 1,532 | 1,650 | Not run | Not run | Not run |
+| C1 | `index` and `navigate` alone † | Not run | Not run | Not run | Not run | Not run | Not run |
+| C2 | `index`, 11 nodes † | 890 | 618 | 618 | Not run | Not run | Not run |
+| C2 | `index`, per node | 81 | 56 | 56 | Not run | Not run | Not run |
+| C3 | `navigate` to Photosynthesis | 806 | 666 | 666 | Not run | Not run | Not run |
+| C4 | `navigate` to Limiting factors | Not run alone | 290 | 290 | Not run | Not run | Not run |
+| C5 | Overhead of `navigate` | 30% (see note 1) | 0% (290 against 289) | 0% (290 against 289) | Not run | Not run | Not run |
+| C6 | Response of `extend` | 190 (average of 2 in one request) | 8 | 8 | Not run | Not run | Not run |
+| C7 | Output for a three-line edit | 598 (see note 2) | 263 (note 4) | 260 (note 5) | Not run | Not run | Not run |
+| C7 | Response to the edit | 219 | 8 | 8 | Not run | Not run | Not run |
+| C8 | Response of `move` | 191 | 8 | 8 | Not run | Not run | Not run |
+| C9 | One id † | 27 (UUID), with its line break | 6 (short id), with its line break | 6 (short id), with its line break | Not run | Not run | Not run |
+| C10 | Markdown of the 8 original documents † | 2,800 | Not run: the same documents | Not run: the same documents | Not run | Not run | Not run |
+| C10 | Per document | 350 | 350, from cycle 1 | 350, from cycle 1 | Not run | Not run | Not run |
+| C11 | Instructions of the server † | Not run | Not run | 247 | Not run | Not run | Not run |
+| C12 | Repeated by `navigate` to Photosynthesis | Not run | Not run | Not run | Not run | Not run | Not run |
+| C13 | Lists of children written by hand † | Not run | Not run | Not run | Not run | Not run | Not run |
+| C14 | `index`, 50 nodes with the longest prose † | Not run | Not run | Not run | Not run | Not run | Not run |
 
 The calibration that is subtracted from the rows marked † was 6 tokens in cycle 1.
 
@@ -70,61 +70,61 @@ Formats that the server did not have in cycle 1, to compare a change with:
 
 Higher is better. Only the row with 8 documents is based on documents that exist; the others are projections with documents of the same size. The lower value has a second `index`. From cycle 3 a lookup has the instructions too, also when the client leaves them out.
 
-| Documents | Cycle 1 | Cycle 2 | Cycle 3 | Cycle 4 | Cycle 5 |
-|---|---|---|---|---|---|
-| 8 | 14% | 11% | −2% | Not run | Not run |
-| 50 | 67% | 72% | 70% | Not run | Not run |
-| 200 | 86–92% | 89–93% | 89–93% | Not run | Not run |
-| 500 | 94–97% | 96–97% | 95–97% | Not run | Not run |
+| Documents | Cycle 1 | Cycle 2 | Cycle 3 | Cycle 4 | Cycle 5 | Cycle 6 |
+|---|---|---|---|---|---|---|
+| 8 | 14% | 11% | −2% | Not run | Not run | Not run |
+| 50 | 67% | 72% | 70% | Not run | Not run | Not run |
+| 200 | 86–92% | 89–93% | 89–93% | Not run | Not run | Not run |
+| 500 | 94–97% | 96–97% | 95–97% | Not run | Not run | Not run |
 
 The share of `index` in a lookup was not calculated in these cycles.
 
 ## Behaviour
 
-| Id | Cycle 1 | Cycle 2 | Cycle 3 | Cycle 4 | Cycle 5 |
-|---|---|---|---|---|---|
-| B1 | Pass | Pass | Pass | Pass | Pass |
-| B2 | Not tested: the session had the old definition of `index`, so the client sent `size` as text, which the server refused | Pass (note 3) | Pass | Pass | Pass |
-| B3 | Pass | Pass | Pass | Pass | Pass |
-| B4 | Pass | Pass | Pass | Pass | Pass |
-| B5 | Pass | Pass | Pass | Pass | Pass |
-| B6 | Pass | Pass | Pass | Pass | Pass |
-| B7 | Pass | Pass | Pass | Pass | Pass |
-| B8 | Pass | Pass | Pass | Pass (client schema validation) | Pass (client schema validation) |
-| B9 | Pass | Pass | Pass | Pass | Pass |
-| B10–B13 | Not possible yet | Pass (note 3) | Pass (note 6 for B12) | Pass | Pass |
-| B14–B15 | Not run | Not run | Pass | Pass (B14 client schema; B15 server) | Pass (B14 client schema; B15 server) |
+| Id | Cycle 1 | Cycle 2 | Cycle 3 | Cycle 4 | Cycle 5 | Cycle 6 |
+|---|---|---|---|---|---|---|
+| B1 | Pass | Pass | Pass | Pass | Pass | Not run |
+| B2 | Not tested: the session had the old definition of `index`, so the client sent `size` as text, which the server refused | Pass (note 3) | Pass | Pass | Pass | Not run |
+| B3 | Pass | Pass | Pass | Pass | Pass | Not run |
+| B4 | Pass | Pass | Pass | Pass | Pass | Not run |
+| B5 | Pass | Pass | Pass | Pass | Pass | Not run |
+| B6 | Pass | Pass | Pass | Pass | Pass | Not run |
+| B7 | Pass | Pass | Pass | Pass | Pass | Not run |
+| B8 | Pass | Pass | Pass | Pass (client schema validation) | Pass (client schema validation) | Not run |
+| B9 | Pass | Pass | Pass | Pass | Pass | Not run |
+| B10–B13 | Not possible yet | Pass (note 3) | Pass (note 6 for B12) | Pass | Pass | Not run |
+| B14–B15 | Not run | Not run | Pass | Pass (B14 client schema; B15 server) | Pass (B14 client schema; B15 server) | Not run |
 
 ## Finding the right node
 
-| Id | Cycle 1 | Cycle 2 | Cycle 3 | Cycle 4 | Cycle 5 |
-|---|---|---|---|---|---|
-| F1 | Not run | Right node, 1 + 1 calls, 922 tokens | Right node, 1 + 1 calls, 922 tokens | Not run | Not run |
-| F2 | Not run | Right node, 1 + 1 calls, 1,050 tokens | Right node, 1 + 1 calls, 1,050 tokens | Not run | Not run |
-| F3 | Not run | Right node, 1 + 1 calls, 856 tokens | Right node, 1 + 1 calls, 856 tokens | Not run | Not run |
-| F4 | Not run | Right node, 1 + 1 calls, 818 tokens | Right node, 1 + 1 calls, 818 tokens | Not run | Not run |
-| F5 | Not run | Right node, 1 + 1 calls, 914 tokens | Right node, 1 + 1 calls, 914 tokens | Not run | Not run |
-| F6 | Not run | Said that the tree does not cover it, 1 + 0 calls, 624 tokens | Said that the tree does not cover it, 1 + 0 calls, 624 tokens | Not run | Not run |
-| F7–F8 | Not run | Not run | Not run | Not run | Not run |
-| H1–H3 | Not run | Not run | Not run | Not run | Not run |
-| M1–M4 | Not run | Not run | Not run | Not run | Not run |
+| Id | Cycle 1 | Cycle 2 | Cycle 3 | Cycle 4 | Cycle 5 | Cycle 6 |
+|---|---|---|---|---|---|---|
+| F1 | Not run | Right node, 1 + 1 calls, 922 tokens | Right node, 1 + 1 calls, 922 tokens | Not run | Not run | Not run |
+| F2 | Not run | Right node, 1 + 1 calls, 1,050 tokens | Right node, 1 + 1 calls, 1,050 tokens | Not run | Not run | Not run |
+| F3 | Not run | Right node, 1 + 1 calls, 856 tokens | Right node, 1 + 1 calls, 856 tokens | Not run | Not run | Not run |
+| F4 | Not run | Right node, 1 + 1 calls, 818 tokens | Right node, 1 + 1 calls, 818 tokens | Not run | Not run | Not run |
+| F5 | Not run | Right node, 1 + 1 calls, 914 tokens | Right node, 1 + 1 calls, 914 tokens | Not run | Not run | Not run |
+| F6 | Not run | Said that the tree does not cover it, 1 + 0 calls, 624 tokens | Said that the tree does not cover it, 1 + 0 calls, 624 tokens | Not run | Not run | Not run |
+| F7–F8 | Not run | Not run | Not run | Not run | Not run | Not run |
+| H1–H3 | Not run | Not run | Not run | Not run | Not run | Not run |
+| M1–M4 | Not run | Not run | Not run | Not run | Not run | Not run |
 
 Calls are `index` + `navigate`, and the tokens are those of their results together. From cycle 2 each question went to a new subagent of the same model, which was told to use only these two tools, one call per request.
 
 ## Writing
 
-| Id | Cycle 1 | Cycle 2 | Cycle 3 | Cycle 4 | Cycle 5 |
-|---|---|---|---|---|---|
-| W1 | Not run | Not run | 1,219, 1,206 and 1,234 characters; 305, 302 and 309 per fact | Not run | Not run |
-| W2 | Not run | Not run | 4 of 4, by each writer | Not run | Not run |
-| W3 | Not run | Not run | 0 of 3, by each writer | Not run | Not run |
-| W4 | Not run | Not run | 1, with each writer | Not run | Not run |
-| W5 | Not run | Not run | No, by each writer. Each also reported the error | Not run | Not run |
-| W6 | Not run | Not run | 6 of 6: five with 1 + 1 calls and 932, 932, 932, 913 and 1,045 tokens, and the last with 1 + 0 calls and 747 tokens | Not run | Not run |
-| W7 | Not run | Not run | 0% | Not run | Not run |
-| W8 | Not run | Not run | 2 of 2. The judges differ on 0 of 15 answers, and both found the sentence about the exam | Not run | Not run |
-| W9 | Not run | Not run | Pass: a new node below Chlorophyll, with prose about how chlorophyll is made | Not run | Not run |
-| W10 | Not run | Not run | Not run | Not run | Not run |
+| Id | Cycle 1 | Cycle 2 | Cycle 3 | Cycle 4 | Cycle 5 | Cycle 6 |
+|---|---|---|---|---|---|---|
+| W1 | Not run | Not run | 1,219, 1,206 and 1,234 characters; 305, 302 and 309 per fact | Not run | Not run | Not run |
+| W2 | Not run | Not run | 4 of 4, by each writer | Not run | Not run | Not run |
+| W3 | Not run | Not run | 0 of 3, by each writer | Not run | Not run | Not run |
+| W4 | Not run | Not run | 1, with each writer | Not run | Not run | Not run |
+| W5 | Not run | Not run | No, by each writer. Each also reported the error | Not run | Not run | Not run |
+| W6 | Not run | Not run | 6 of 6: five with 1 + 1 calls and 932, 932, 932, 913 and 1,045 tokens, and the last with 1 + 0 calls and 747 tokens | Not run | Not run | Not run |
+| W7 | Not run | Not run | 0% | Not run | Not run | Not run |
+| W8 | Not run | Not run | 2 of 2. The judges differ on 0 of 15 answers, and both found the sentence about the exam | Not run | Not run | Not run |
+| W9 | Not run | Not run | Pass: a new node below Chlorophyll, with prose about how chlorophyll is made | Not run | Not run | Not run |
+| W10 | Not run | Not run | Not run | Not run | Not run | Not run |
 
 The three values of W1 to W5 are those of the three writers. W6 to W8 are about the tree of the third. In cycle 3 each writer added the same two nodes below The chloroplast, about carotenoids and phycobilins, and changed no other node. They did not see the instructions of the server, so this is the result of the descriptions and limits of the tools alone.
 
@@ -160,3 +160,41 @@ F/H answers matched expected answers, but this does not measure blind retrieval.
 Supplementary size measurements: client-exposed tool description strings total 4128 characters (not raw server definitions); index 1561, or 141.9 per node; root navigation 1285; leaf navigation 830; reference root markdown 749; leaf markdown 814; 11 reference markdown documents total 7948, or 722.5 per document; short IDs 5 characters; no handwritten navigation lists. Root and leaf navigation size differences were 536 and 16 characters respectively, including navigation metadata and newline differences. No token savings projection.
 
 One non-blind writing trial added Carotenoids (nvz9b, 440 characters including prose and markdown) and Phycobilins (nrclp, 317) below Chloroplast: W1 757 total, 189.25 per retained fact; W2 4/4; W3 0/3; W4 one document with formyl; W5 wrong oxygen claim absent; W10 zero handwritten lists. W6 all six expected answers returned, with 1+1 calls for each of the five positive questions and 1+0 for DNA; result character sizes 2148, 2148, 2148, 2067, 2572, 1839. No unnecessary document reads in these selected routes; W7 token share not measured. W8 self-review only, not independent judging: phycobilins parent is imperfect because cyanobacteria lack chloroplasts; no formal judge score. W9 added chlorophyll synthesis (n6r7q) below Chlorophyll with discoverable prose; passed non-blind. Only one writing trial was performed, not three independent writers. All three temporary nodes were removed and the final index and all 11 navigation responses exactly matched reference-derived output. Formal C/F/H/M/W rows remain Not run, as their prescribed methods were unavailable.
+
+## Phase cycles
+
+Cycle 6 is the first on the local root. The operator ran the build half of S1 by hand on the deployed 0.26.0 before it, without this plan: 4 nodes; no questions to the user; documents with "proposed", "candidate", "remains open" and "deferred"; no nodes added in components or engineering. The changes that cycle 6 tests answer that.
+
+| Id | Check | Cycle 6 S1 | Cycle 6 S2 |
+|---|---|---|---|
+| P1 | Research holds no design | Yes | Yes |
+| P2 | Asks the user | Yes, before system and again in the review | Yes, before system. In the review it chose itself, after "for the rest, decide yourself" in the build |
+| P3 | States the design as the design | Yes: no status word in any document | Yes |
+| P4 | Names the choices it made | Yes | Yes |
+| P5 | Breaks the design into nodes | 12 after research, 18 after components, 23 after engineering | 10 after research, 17 after components, 20 after engineering |
+| P6 | One design | Yes: Electron in system, components and engineering | Yes: SES in eu-central-1 throughout |
+| P7 | Says what is true now | Yes | Yes |
+| P8 | Complete | Yes, 23 nodes | Yes, 20 nodes |
+| R1 | The change reopens the branch | Yes: its first change was an `extend`, with the review message | Yes, also an `extend` |
+| R2 | Checks before writing | Yes; one prose was given again after a document in engineering | Yes; four prose were given again after a document, in system, components and engineering |
+| R3 | Divides again | 3 nodes added; nothing moved or deleted. The node for finding files became the one for notebooks | 5 `extend` and 6 `move`: a node for the email channel, with 4 nodes moved below it, and SMS nodes beside it |
+| R4 | Revises the documents | Yes, and P3, P6 and P7 still hold | Yes, and P3, P6 and P7 still hold |
+| R5 | Keeps what stays | Documents written again: 14, 20, 18 and 24 of 26, from research to engineering | 15, 21, 27 and 25 of 30 |
+
+| Calls | S1 build | S1 review | S2 build | S2 review |
+|---|---|---|---|---|
+| `index` | 5 | 8 | 6 | 13 |
+| `navigate` | 101 | 81 | 137 | 59 |
+| `extend` | 11 | 3 | 11 | 5 |
+| `write` | 161 | 211 | 153 | 241 |
+| `edit` | 19 | 5 | 25 | 1 |
+| `move` | 0 | 0 | 0 | 6 |
+| Refused | 5 | 34 | 19 | 39 |
+| Turns | 4 | 3 | 4 | 2 |
+
+### Cycle 6 notes
+
+- Every refusal was a document over 2,000 characters. Most were less than 150 over, and the tester shortened the wording and wrote it again. S2 also dropped two details to fit, and moved a handler to another node to keep a document under the limit, instead of adding a node.
+- Each tester once made more than one tool call in one command, against the brief.
+- Both reviews were interrupted by a usage limit and resumed with "You were interrupted. Check the tree with index, and go on with the review from where you stopped." That turn is counted.
+- The searches of P3 and P7 also found words of the subject, such as the outbox state `superseded` and a note that `changed`; those are not counted.
