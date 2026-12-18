@@ -1,6 +1,7 @@
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import type { Context } from '../config/context.ts';
 import type { HubChannel } from '../config/hub-channel.ts';
+import type { StopContext } from '../config/stop-context.ts';
 import manifest from '../package.json' with { type: 'json' };
 import type { Incoming } from './incoming.ts';
 import { MessageRequest } from './message-request.ts';
@@ -13,7 +14,7 @@ import { TreeTools } from './tree-tools.ts';
 /**
  * Answers MCP requests, sent to the channel as messages or over HTTP to the app's own address. Each request gets a
  * server of its own, because any instance may get the next one. No request is answered before the tree is in line
- * with the user's files, and each change goes to them in the background.
+ * with the user's files, and each change goes to them in the background, and at the latest before a planned stop.
  */
 export class App implements HubChannel<'agent-nav-mcp'> {
   readonly #incoming: Incoming;
@@ -43,6 +44,10 @@ export class App implements HubChannel<'agent-nav-mcp'> {
       maxSubscriptions: 0,
     });
     return handler.fetch(request);
+  }
+
+  beforeStop(context: StopContext): Promise<void> {
+    return this.#treeSync.flush(context);
   }
 
   #createServer(context: Context): McpServer {

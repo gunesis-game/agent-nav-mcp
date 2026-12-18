@@ -1,10 +1,14 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { Context } from '../config/context.ts';
+import type { StopContext } from '../config/stop-context.ts';
 import type { UserFilesError } from '../config/user-files-error.ts';
 import { TreeDisk } from './tree-disk.ts';
 import type { TreeFiles } from './tree-files.ts';
 import type { TreeFolder } from './tree-folder.ts';
 import type { TreeStore } from './tree-store.ts';
+
+/** The user's files accept the context of a request, and that of a planned stop while it lasts. */
+type FilesContext = Context | StopContext;
 
 /** A snapshot of the tree that was published in the user's files: each file of the tree, by the name of its copy there. */
 interface TreeHead {
@@ -42,7 +46,7 @@ export class TreeSync {
   readonly #disk: TreeDisk;
   readonly #files: TreeFiles;
   #ready: Promise<void> | undefined;
-  #scheduled: Context | undefined;
+  #scheduled: FilesContext | undefined;
   #last: Promise<unknown> = Promise.resolve();
 
   constructor(store: TreeStore, folder: TreeFolder, files: TreeFiles) {
@@ -55,7 +59,7 @@ export class TreeSync {
    * Brings the tree in line with the user's files once, before the first request is answered. Requests that come at the
    * same time wait for the same; after a failure, the next request tries again.
    */
-  ready(context: Context): Promise<void> {
+  ready(context: FilesContext): Promise<void> {
     this.#ready ??= this.#inTurn(() => this.#reconcile(context)).catch((error) => {
       this.#ready = undefined;
       throw new Error(`The tree could not be brought in line with the user's files. ${this.#explain(error)}`, { cause: error });
@@ -82,7 +86,40 @@ export class TreeSync {
     });
   }
 
-  async #reconcile(context: Context): Promise<void> {
+  /**
+   * Publishes the changes that are not in the user's files yet before a planned stop: after the upload that is running,
+   * and after changes of requests that finish in the meantime. Without changes it writes nothing. Whatever is not done
+   * when the grace period ends stays in the folder, and the next start publishes it.
+   */
+  async flush(context: StopContext): Promise<void> {
+    // An instance that never reconciled changed nothing, and its next start reconciles anyway.
+    if (this.#ready === undefined) return;
+    let abort: () => void = () => {};
+    const over = new Promise<never>((_, reject) => {
+      abort = () => reject(new Error('The grace period ended before the changes of the tree were in the user\'s files. They stay in the folder for the next start.'));
+      if (context.signal.aborted) abort();
+      else context.signal.addEventListener('abort', abort, { once: true });
+    });
+    const work = this.#flush(context);
+    // After the grace period the work may still fail, when nobody waits for it any more.
+    work.catch(() => {});
+    try {
+      await Promise.race([over, work]);
+    } finally {
+      context.signal.removeEventListener('abort', abort);
+    }
+  }
+
+  async #flush(context: StopContext): Promise<void> {
+    try {
+      do await this.#inTurn(() => this.#reconcile(context));
+      while (this.#scheduled !== undefined);
+    } catch (error) {
+      throw new Error(`The changes of the tree did not reach the user's files before the stop. They stay in the folder for the next start. ${this.#explain(error)}`, { cause: error });
+    }
+  }
+
+  async #reconcile(context: FilesContext): Promise<void> {
     const checkpoint = await this.#readCheckpoint();
     const head = await this.#readHead(context);
     const local = await this.#store.snapshot();
@@ -100,7 +137,7 @@ export class TreeSync {
     await this.#restore(context, head);
   }
 
-  async #publish(context: Context, base: TreeHead | undefined, local: ReadonlyMap<string, string>, names: Record<string, string>): Promise<void> {
+  async #publish(context: FilesContext, base: TreeHead | undefined, local: ReadonlyMap<string, string>, names: Record<string, string>): Promise<void> {
     const head: TreeHead = { format: TreeSync.#format, revision: randomBytes(12).toString('hex'), files: names };
     await this.#writeCheckpoint({ confirmed: base, publishing: head.revision });
     const present = new Set(await this.#files.list(context));
@@ -122,7 +159,7 @@ export class TreeSync {
     });
   }
 
-  async #restore(context: Context, head: TreeHead): Promise<void> {
+  async #restore(context: FilesContext, head: TreeHead): Promise<void> {
     const files = new Map<string, string>();
     await this.#inBatches(Object.entries(head.files), async ([name, copy]) => {
       const text = await this.#files.read(context, copy);
@@ -142,7 +179,7 @@ export class TreeSync {
     if (checkpoint.confirmed?.revision !== head.revision || checkpoint.publishing !== undefined) await this.#writeCheckpoint({ confirmed: head });
   }
 
-  async #readHead(context: Context): Promise<TreeHead | undefined> {
+  async #readHead(context: FilesContext): Promise<TreeHead | undefined> {
     const text = await this.#files.read(context, TreeSync.#head);
     return text === undefined ? undefined : this.#checkHead(this.#parse(text, `${TreeSync.#head} in the user's files`), `${TreeSync.#head} in the user's files`);
   }
