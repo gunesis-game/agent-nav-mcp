@@ -189,6 +189,19 @@ See the [test plan](docs/test-plan.md) for how every change is tested on the loc
 
 The implementation stores the tree structure, with the prose of each framing, in `tree.json`, and the Markdown of each framing of a node in its own file, `<id>.<framing>.md`. The server refuses to load a tree in which a node breaks the framing rules. The store serialises operations and uses temporary files followed by renames for individual file replacement. See [TreeStore](src/tree-store.ts) and [TreeTools](src/tree-tools.ts) for the implementation.
 
+### The user's copy of the tree
+
+The folder of the tree belongs to the place where the app runs. The contract's files of the user follow the user to every place, and the root keeps them in their Google Drive, so the app keeps a copy of the tree there too ([TreeSync](src/tree-sync.ts)):
+
+- **Each file once.** A copy is named after a hash of its text, such as `doc-<hash>.md`, so an unchanged file is never written again, and a copy that is being written never replaces one in use. Copies are written in batches of at most eight at a time.
+- **A head last.** `head.json` names the copies of one snapshot, by the name of each file in the folder, and is written only after every copy is there. The user's files have either the old snapshot or the new one, never part of one. Copies that the new head does not name are removed after it.
+- **In line before the first answer.** An instance answers no request until the tree in its folder is in line with the head. Requests that come at the same time wait for the same check. Changes made since that head are published, a place with an empty folder restores the head, and a tree for which the user's files have no head yet is published.
+- **Changes in the background.** After each change, the tree is published without the request waiting for it. Changes made in the meantime are included in the same upload, and a failure goes to the log. `sync.json` in the folder holds the head that the tree is based on. Unpublished changes are therefore the difference between the folder and that head, which survives a sudden stop, and the next change or start publishes them.
+- **The user's files win.** When the head has moved on since the one the tree is based on, it replaces the tree in the folder, also when the folder has changes that were never published. A restoration writes the documents before `tree.json`, and a stop halfway is finished at the next start.
+- **Fail closed.** The app does not start when the user's files are not allowed, full or not available, or when the head, a copy or the tree it names is not valid. It keeps its tree and its unpublished changes, answers with an error that says why, and tries again at the next request. A missing head counts as an empty tree only in a place that has never had one.
+- **One place at a time.** The user's files have no lock and no conditional write. If two places change the tree at the same time, the last head wins, and one place can remove a copy that the other is about to publish.
+- **No upload when the app stops.** The contract has no stop event, so changes from just before a planned stop are published at the next start ([gunesis-game/agent-nav-mcp#36](https://github.com/gunesis-game/agent-nav-mcp/issues/36)).
+
 This project is an app under the [cf-infra-app](https://github.com/gunesis-game/cf-infra-app) contract. See [AGENTS.md](AGENTS.md) for repository working rules and code standards.
 
 ## Core idea

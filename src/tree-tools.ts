@@ -54,7 +54,8 @@ export class TreeTools {
     this.#store = store;
   }
 
-  register(server: McpServer, logger: Logger): void {
+  /** Calls changed after each change of the tree. */
+  register(server: McpServer, logger: Logger, changed: () => void): void {
     const defaultSize = 50;
     const reads = { readOnlyHint: true, openWorldHint: false };
     const id = { type: 'string', description: 'The id of the node.' } as const;
@@ -175,6 +176,7 @@ export class TreeTools {
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     }, ({ parent, outline }) => this.#answer(logger, async () => {
       const { view, phases } = await this.#store.extend(parent, outline);
+      changed();
       return [
         this.#outline(view, undefined),
         `${TreePhases.explain(phases.of(view.node!.node.id))} Call navigate for a node before you write its document.`,
@@ -198,7 +200,7 @@ export class TreeTools {
         additionalProperties: false,
       }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-    }, ({ id, framing, old, new: replacement }) => this.#answer(logger, () => this.#change(this.#store.edit(id, framing, old, replacement))));
+    }, ({ id, framing, old, new: replacement }) => this.#answer(logger, () => this.#change(this.#store.edit(id, framing, old, replacement), changed)));
     server.registerTool('write', {
       title: 'Write',
       description: 'Writes the prose of a node in a framing, or its whole markdown document there, in separate calls. What '
@@ -217,7 +219,7 @@ export class TreeTools {
         additionalProperties: false,
       }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
-    }, ({ id, framing, prose, markdown }) => this.#answer(logger, () => this.#change(this.#store.write(id, framing, prose, markdown))));
+    }, ({ id, framing, prose, markdown }) => this.#answer(logger, () => this.#change(this.#store.write(id, framing, prose, markdown), changed)));
     server.registerTool('move', {
       title: 'Move',
       description: 'Gives a node another parent, or puts it at the top. Everything below the node moves along. Use it when '
@@ -233,7 +235,7 @@ export class TreeTools {
         additionalProperties: false,
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    }, ({ id, parent }) => this.#answer(logger, () => this.#change(this.#store.move(id, parent))));
+    }, ({ id, parent }) => this.#answer(logger, () => this.#change(this.#store.move(id, parent), changed)));
     server.registerTool('delete', {
       title: 'Delete',
       description: 'Deletes a node with the documents of all its framings, for good. Only for a node that leads to no others: move or delete '
@@ -245,7 +247,7 @@ export class TreeTools {
         additionalProperties: false,
       }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-    }, ({ id }) => this.#answer(logger, () => this.#change(this.#store.delete(id))));
+    }, ({ id }) => this.#answer(logger, () => this.#change(this.#store.delete(id), changed)));
   }
 
   /** Says apart from the outline when it shows every node, so that an AI need not infer that no more are hidden. */
@@ -328,8 +330,9 @@ export class TreeTools {
     return `[${node.id}] ${prose(framing)}`;
   }
 
-  async #change(work: Promise<void>): Promise<string> {
+  async #change(work: Promise<void>, changed: () => void): Promise<string> {
     await work;
+    changed();
     return 'Done.';
   }
 

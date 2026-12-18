@@ -1,7 +1,6 @@
 import { randomInt } from 'node:crypto';
-import { readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { Refusal } from './refusal.ts';
+import { TreeDisk } from './tree-disk.ts';
 import type { TreeDocument } from './tree-document.ts';
 import type { TreeFolder } from './tree-folder.ts';
 import type { TreeFraming } from './tree-framing.ts';
@@ -19,11 +18,14 @@ export class TreeStore {
   /** In characters. An AI always reads a whole document, so this limits what one step through the tree can cost. */
   static readonly longestDocument = 2000;
 
-  readonly #folder: TreeFolder;
+  /** What a document can be called, so that a tree from elsewhere names no file outside the folder, nor tree.json. */
+  static readonly #filepath = /^[a-z0-9]+\.[a-z]+\.md$/;
+
+  readonly #disk: TreeDisk;
   #last: Promise<unknown> = Promise.resolve();
 
   constructor(folder: TreeFolder) {
-    this.#folder = folder;
+    this.#disk = new TreeDisk(folder);
   }
 
   /**
@@ -45,7 +47,7 @@ export class TreeStore {
       const { filepath } = node.node.framing[framing] ?? {};
       return {
         node,
-        markdown: filepath === undefined ? undefined : await readFile(this.#path(filepath), 'utf8'),
+        markdown: filepath === undefined ? undefined : await this.#document(filepath),
         parent: tree.parentOf(id),
         children: tree.childrenOf(id),
         phase: new TreePhases(tree).of(id),
@@ -94,7 +96,7 @@ export class TreeStore {
       this.#checkLength(markdown!);
       const { filepath = `${id}.${framing}.md` } = tree.get(id).node.framing[framing] ?? {};
       // The document comes first: after a sudden stop, no node names one that is not there.
-      await this.#write(filepath, markdown!);
+      await this.#disk.write(filepath, markdown!);
       await this.#writeTree(tree.document(id, framing, filepath));
     });
   }
@@ -109,14 +111,14 @@ export class TreeStore {
       const { filepath } = tree.get(id).node.framing[framing] ?? {};
       if (filepath === undefined) throw new Refusal(`This node has no ${framing} document yet. Write it with write.`);
       new TreePhases(tree).checkMarkdown(id, framing);
-      const markdown = await readFile(this.#path(filepath), 'utf8');
+      const markdown = await this.#document(filepath);
       const start = markdown.indexOf(old);
       if (start === -1) throw new Refusal('The old text is not in the document. Call navigate for what is in it.');
       if (start !== markdown.lastIndexOf(old)) throw new Refusal('The old text is in the document more than once. Include more of the text around it.');
       const edited = markdown.slice(0, start) + replacement + markdown.slice(start + old.length);
       if (edited.trim() === '') throw new Refusal('This would leave the document empty.');
       this.#checkLength(edited);
-      await this.#write(filepath, edited);
+      await this.#disk.write(filepath, edited);
       // Also keeps a branch that this reopened.
       await this.#writeTree(tree.document(id, framing, filepath));
     });
@@ -131,10 +133,42 @@ export class TreeStore {
   delete(id: string): Promise<void> {
     return this.#inTurn(async () => {
       const tree = this.#reopened(await this.#readTree(), [id]);
-      const filepaths = Object.values(tree.get(id).node.framing).flatMap((frame) => frame?.filepath ?? []);
       // The documents go last, for the same reason that they come first in write.
       await this.#writeTree(tree.delete(id));
-      for (const filepath of filepaths) await rm(this.#path(filepath), { force: true });
+      for (const filepath of this.#filepaths([tree.get(id)])) await this.#disk.remove(filepath);
+    });
+  }
+
+  /** The files of the tree as they are now, by name: tree.json and each document that it names. None without a tree. */
+  snapshot(): Promise<ReadonlyMap<string, string>> {
+    return this.#inTurn(async () => {
+      const text = await this.#disk.read('tree.json');
+      if (text === undefined) return new Map();
+      const files = new Map([['tree.json', text]]);
+      for (const filepath of this.#filepaths(new Tree(JSON.parse(text)).nodes)) files.set(filepath, await this.#document(filepath));
+      return files;
+    });
+  }
+
+  /**
+   * Replaces the tree and its documents with the files of a snapshot from elsewhere, after checking that they are a tree
+   * and the documents that it names, no more and no less. The documents come before the tree, as in write, and those that
+   * it no longer names go last. A sudden stop in between leaves the old tree, possibly with documents of the new one.
+   */
+  restore(files: ReadonlyMap<string, string>): Promise<void> {
+    return this.#inTurn(async () => {
+      const text = files.get('tree.json');
+      if (text === undefined) throw new Error('The snapshot has no tree.json');
+      const filepaths = this.#filepaths(new Tree(JSON.parse(text)).nodes);
+      const named = new Set(['tree.json', ...filepaths]);
+      const wrong = filepaths.find((filepath) => !TreeStore.#filepath.test(filepath));
+      if (wrong !== undefined) throw new Error(`The tree names the document ${wrong}, which is not a name of one`);
+      if (named.size !== filepaths.length + 1 || files.size !== named.size || [...files.keys()].some((name) => !named.has(name))) {
+        throw new Error('The snapshot does not have exactly the documents that its tree names');
+      }
+      for (const filepath of filepaths) await this.#disk.write(filepath, files.get(filepath)!);
+      await this.#disk.write('tree.json', text);
+      for (const name of await this.#disk.names()) if (name.endsWith('.md') && !named.has(name)) await this.#disk.remove(name);
     });
   }
 
@@ -162,29 +196,23 @@ export class TreeStore {
   }
 
   async #readTree(): Promise<Tree> {
-    try {
-      return new Tree(JSON.parse(await readFile(this.#path('tree.json'), 'utf8')));
-    } catch (error) {
-      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return new Tree([]);
-      throw error;
-    }
+    const text = await this.#disk.read('tree.json');
+    return new Tree(text === undefined ? [] : JSON.parse(text));
   }
 
   #writeTree(tree: Tree): Promise<void> {
-    return this.#write('tree.json', JSON.stringify(tree.nodes, undefined, 2));
+    return this.#disk.write('tree.json', JSON.stringify(tree.nodes, undefined, 2));
   }
 
-  /** The file has either the old or the new content, also after a sudden stop. */
-  async #write(filepath: string, content: string): Promise<void> {
-    const unfinished = this.#path(`${filepath}.unfinished`);
-    // With "s", a write is only done once it is on the disk. The root runs an app without access to fsync.
-    await rm(unfinished, { force: true });
-    await writeFile(unfinished, content, { flag: 'as' });
-    await rename(unfinished, this.#path(filepath));
+  async #document(filepath: string): Promise<string> {
+    const markdown = await this.#disk.read(filepath);
+    if (markdown === undefined) throw new Error(`The document ${filepath} is missing`);
+    return markdown;
   }
 
-  #path(filepath: string): string {
-    return join(this.#folder.path, filepath);
+  /** The documents that the nodes name. */
+  #filepaths(nodes: readonly TreeNode[]): string[] {
+    return nodes.flatMap((node) => Object.values(node.node.framing).flatMap((frame) => frame?.filepath ?? []));
   }
 
   #inTurn<T>(work: () => Promise<T>): Promise<T> {

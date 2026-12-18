@@ -11,13 +11,21 @@ import { App } from '../src/app.ts';
 import type { Incoming } from '../src/incoming.ts';
 import type { TreeFolder } from '../src/tree-folder.ts';
 import { TreeTools } from '../src/tree-tools.ts';
+import { filesError, memoryFiles } from './memory-files.ts';
 
 const url = new URL('http://agent-nav-mcp.localhost/');
 const folder: TreeFolder = { path: await mkdtemp(join(tmpdir(), 'tree-')) };
+const files = memoryFiles();
 after(() => rm(folder.path, { recursive: true }));
 
-/** Gives a new instance one request, or a message if there is a state. */
-const answer = (request: Request, state?: string | Uint8Array): Promise<Response> => {
+/** What was sent with each context of the root. */
+const sent = new WeakMap<Context, string | Uint8Array | undefined>();
+const incoming: Incoming = { consume: async (given) => sent.has(given) ? sent.get(given) : assert.fail('not the context of the root') };
+/** One instance for each folder, as the root has: it may replace an instance, but never runs two on one folder at a time. */
+const apps = new Map<string, App>();
+
+/** Gives the instance of a folder one request, or a message if there is a state. Each request gets a server of its own. */
+const answer = (request: Request, state?: string | Uint8Array, place = { folder, files }): Promise<Response> => {
   const queue: LogMessageQueue = {
     enqueue: () => true,
     dequeue: () => undefined,
@@ -30,8 +38,9 @@ const answer = (request: Request, state?: string | Uint8Array): Promise<Response
     senderApp: undefined,
     logger: { info: queue, warn: queue, error: queue },
   };
-  const incoming: Incoming = { consume: async (given) => given === context ? state : assert.fail('not the context of the root') };
-  return new App(incoming, folder).handle(context);
+  sent.set(context, state);
+  if (!apps.has(place.folder.path)) apps.set(place.folder.path, new App(incoming, place.folder, place.files));
+  return apps.get(place.folder.path)!.handle(context);
 };
 
 const send = (state: string | Uint8Array): Promise<Response> => answer(new Request(url, { method: 'POST' }), state);
@@ -68,7 +77,7 @@ for (const [way, fetch] of [['over HTTP', overHttp], ['over the channel', overCh
   for (const mode of ['legacy', { pin: '2026-07-28' }] as const) {
     const protocol = mode === 'legacy' ? 'the 2025 protocol' : 'the 2026 protocol';
 
-    test(`an MCP client connects ${way} with ${protocol}, while every request goes to another instance`, async () => {
+    test(`an MCP client connects ${way} with ${protocol}, with a server of its own for each request`, async () => {
       const client = new Client({ name: 'test', version: '1.0.0' }, { versionNegotiation: { mode } });
       const transport = new StreamableHTTPClientTransport(url, { fetch: (input, init) => fetch(new Request(input, init)) });
 
@@ -137,3 +146,42 @@ test('refuses a request with a body that is not JSON', async () => {
 
   assert.equal((await overHttp(request)).status, 400);
 });
+
+test('a place with an empty folder has the tree of the user\'s files from its first request', async (t) => {
+  const paths = [await mkdtemp(join(tmpdir(), 'tree-')), await mkdtemp(join(tmpdir(), 'tree-'))];
+  t.after(() => Promise.all(paths.map((path) => rm(path, { recursive: true }))));
+  const shared = memoryFiles();
+  const [here, elsewhere] = paths.map((path) => ({ folder: { path }, files: shared }));
+  const call = async (place: typeof here, name: string, args: object): Promise<string> => {
+    const response = await answer(new Request(url, { method: 'POST' }), message('tools/call', { name, arguments: args }), place);
+    return (await response.json()).result.content[0].text;
+  };
+  const published = shared.written('head.json');
+  await call(here!, 'extend', { outline: { prose: { research: 'a subject' } } });
+  await published;
+
+  const index = await call(elsewhere!, 'index', {});
+
+  assert.match(index, /^\[n\w+\] research: a subject/);
+  assert.equal(index, await call(here!, 'index', {}));
+});
+
+for (const way of ['over HTTP', 'over the channel'] as const) {
+  test(`answers with an error that says why ${way}, while the user's files are not available`, async (t) => {
+    const path = await mkdtemp(join(tmpdir(), 'tree-'));
+    t.after(() => rm(path, { recursive: true }));
+    const place = { folder: { path }, files: memoryFiles() };
+    place.files.fail = () => filesError('unavailable');
+    const body = message('tools/list', {});
+    const request = new Request(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+      body,
+    });
+
+    const response = way === 'over HTTP' ? await answer(request, undefined, place) : await answer(new Request(url, { method: 'POST' }), body, place);
+
+    assert.equal(response.status, 503);
+    assert.match((await response.json()).error.message, /not available now: try again later/);
+  });
+}

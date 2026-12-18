@@ -28,7 +28,7 @@ const start = async (t: TestContext) => {
   const call = async (name: string, args: Record<string, unknown> = {}) => {
     const handler = createMcpHandler(() => {
       const server = new McpServer({ name: 'test', version: '1.0.0' });
-      tools.register(server, logger);
+      tools.register(server, logger, () => {});
       return server;
     });
     const client = new Client({ name: 'test', version: '1.0.0' });
@@ -521,7 +521,7 @@ test('keeps the full path of a missing document out of the answer', async (t) =>
   await rm(join(path, `${id}.research.md`));
 
   assert.equal((await call('navigate', { id, framing: 'research' })).text, 'This failed. The log of the app says why.');
-  assert.match(errors[0] ?? '', /ENOENT/);
+  assert.match(errors[0] ?? '', new RegExp(`The document ${id}\\.research\\.md is missing`));
 });
 
 test('the framings keep what the user requires or decides out of research and put it in system', () => {
